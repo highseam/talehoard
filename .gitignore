@@ -1,0 +1,26 @@
+
+
+# highseam — secrets + local dev store (contains password hashes)
+.data
+.dev.vars*
+!.dev.vars.example
+
+# dependencies and build output
+node_modules/
+.svelte-kit/
+.wrangler/
+build/
+
+# local environment
+.env*
+!.env.example
+.DS_Store
+
+# working notes for Peter and AI sessions (never tracked)
+/docs/
+
+# demo audio is bulk media: keep it out of git
+demo/*/audio/
+
+# things parked for deletion
+_to_delete_*/
