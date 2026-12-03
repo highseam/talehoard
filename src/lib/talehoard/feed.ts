@@ -71,8 +71,6 @@ function item(episode: EpisodeView, input: FeedInput): string {
 	const link = `${siteUrl}/episodes/${episode.slug}`;
 	const enclosure = applyPrefixes(absolute(siteUrl, audio.path), show.trackingPrefixes);
 	const cover = episode.coverUrl ?? show.artworkUrl;
-	const hasTimedTranscript = episode.transcript.some((segment) => segment.start !== null);
-
 	let xml = '\t\t<item>\n';
 	xml += tag('title', episode.title, '\t\t\t');
 	xml += tag('link', link, '\t\t\t');
@@ -86,7 +84,7 @@ function item(episode: EpisodeView, input: FeedInput): string {
 	xml += tag('itunes:episodeType', episode.episodeType, '\t\t\t');
 	xml += tag('itunes:explicit', episode.explicit || show.explicit ? 'true' : 'false', '\t\t\t');
 	if (cover) xml += `\t\t\t<itunes:image href="${escapeXml(absolute(siteUrl, cover))}"/>\n`;
-	if (hasTimedTranscript)
+	if (episode.hasTimedTranscript)
 		xml += `\t\t\t<podcast:transcript url="${escapeXml(`${link}/transcript.vtt`)}" type="text/vtt"/>\n`;
 	if (episode.chapters.length)
 		xml += `\t\t\t<podcast:chapters url="${escapeXml(`${link}/chapters.json`)}" type="application/json+chapters"/>\n`;

@@ -6,6 +6,7 @@
 	 * get a column of identical pictures.
 	 */
 	import PlayButton from './PlayButton.svelte';
+	import { isCurrent, player } from '../player.svelte';
 	import { formatDate, formatTime } from '../time';
 	import type { EpisodeView, PlayerEpisode } from '../types';
 
@@ -14,10 +15,18 @@
 		playable,
 		locale = 'en'
 	}: { episode: EpisodeView; playable: PlayerEpisode | null; locale?: string } = $props();
+
+	const current = $derived(isCurrent(episode.slug));
 </script>
 
 <li class="row">
-	<span class="number th-num th-muted" aria-hidden="true">{episode.number ?? ''}</span>
+	<span class="number th-num th-muted" aria-hidden="true">
+		{#if current}
+			<span class="bars" class:moving={player.playing}><i></i><i></i><i></i></span>
+		{:else}
+			{episode.number ?? ''}
+		{/if}
+	</span>
 	<span class="action">
 		{#if playable}<PlayButton episode={playable} quiet />{/if}
 	</span>
@@ -46,6 +55,47 @@
 	.number {
 		padding-top: 9px;
 		text-align: right;
+	}
+	/* The row that is in the player: three level bars, moving while it plays. */
+	.bars {
+		display: inline-flex;
+		align-items: flex-end;
+		gap: 2px;
+		height: 14px;
+	}
+	.bars i {
+		width: 3px;
+		height: 40%;
+		background: var(--th-accent);
+		transform-origin: bottom;
+	}
+	.bars i:nth-child(2) {
+		height: 100%;
+	}
+	.bars i:nth-child(3) {
+		height: 65%;
+	}
+	.bars.moving i {
+		animation: th-level 0.9s ease-in-out infinite alternate;
+	}
+	.bars.moving i:nth-child(2) {
+		animation-delay: -0.45s;
+	}
+	.bars.moving i:nth-child(3) {
+		animation-delay: -0.2s;
+	}
+	@keyframes th-level {
+		from {
+			transform: scaleY(0.35);
+		}
+		to {
+			transform: scaleY(1);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.bars.moving i {
+			animation: none;
+		}
 	}
 	.art {
 		border-radius: var(--th-radius-art);

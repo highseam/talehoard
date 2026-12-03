@@ -30,14 +30,18 @@
 	{#each segments as segment, i (i)}
 		<p class="line" class:active={i === active} class:folded={!expanded && i >= preview}>
 			{#if segment.start !== null && episode}
-				<button
-					type="button"
+				<!-- A link, so a moment can be copied or shared; a click plays it in place. -->
+				<a
 					class="time th-num"
-					onclick={() => play(episode, segment.start ?? 0)}
+					href="?t={Math.floor(segment.start)}"
 					aria-label="Play from {formatTime(segment.start)}"
+					onclick={(event) => {
+						event.preventDefault();
+						play(episode, segment.start ?? 0);
+					}}
 				>
 					{formatTime(segment.start)}
-				</button>
+				</a>
 			{:else if segment.start !== null}
 				<span class="time th-num">{formatTime(segment.start)}</span>
 			{:else}
@@ -75,13 +79,13 @@
 	.time {
 		color: var(--th-muted);
 		font-size: var(--th-size-small);
-		background: none;
-		border: 0;
 		padding: 0.2em 0 0;
-		text-align: left;
 		align-self: start;
 	}
-	button.time:hover {
+	a.time {
+		text-decoration: none;
+	}
+	a.time:hover {
 		color: var(--th-ink);
 		text-decoration: underline;
 	}

@@ -71,7 +71,17 @@
 	font-family: var(--th-font-body);
 	font-size: var(--th-text);
 	line-height: var(--th-leading);
+	font-kerning: normal;
+	text-rendering: optimizeLegibility;
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
 	-webkit-text-size-adjust: 100%;
+}
+
+.th-site ::selection,
+.th-embed ::selection {
+	background: color-mix(in srgb, var(--th-accent) 22%, var(--th-bg));
+	color: var(--th-ink);
 }
 
 .th-site[data-scheme='light'],
@@ -136,6 +146,8 @@
 
 .th-site p {
 	margin: 0 0 1em;
+	/* No single word stranded on a last line. */
+	text-wrap: pretty;
 }
 
 .th-site a {
@@ -154,6 +166,8 @@
 	font: inherit;
 	color: inherit;
 	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+	touch-action: manipulation;
 }
 
 .th-site :is(a, button, input, textarea, summary):focus-visible,

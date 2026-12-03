@@ -5,13 +5,16 @@
 	let {
 		episode,
 		label,
-		quiet = false
+		quiet = false,
+		at
 	}: {
 		episode: PlayerEpisode;
 		/** Text beside the icon. Without it the button is icon-only. */
 		label?: string;
 		/** Outlined until it is playing: for lists, where a row of filled buttons would shout. */
 		quiet?: boolean;
+		/** Start from this many seconds in, the first time it is pressed. */
+		at?: number;
 	} = $props();
 
 	const active = $derived(isCurrent(episode.slug) && player.playing);
@@ -25,7 +28,7 @@
 	class:labelled={Boolean(label)}
 	aria-label={active ? `Pause ${episode.title}` : `Play ${episode.title}`}
 	aria-pressed={active}
-	onclick={() => toggle(episode)}
+	onclick={() => toggle(episode, at)}
 >
 	<svg viewBox="0 0 24 24" aria-hidden="true">
 		{#if active}
@@ -52,6 +55,11 @@
 		background: var(--th-accent);
 		color: var(--th-on-accent);
 		font-weight: 700;
+		-webkit-tap-highlight-color: transparent;
+		transition: transform 80ms ease-out;
+	}
+	.play:active {
+		transform: scale(0.96);
 	}
 	.play svg {
 		width: 22px;
@@ -81,6 +89,13 @@
 	.quiet svg {
 		width: 18px;
 		height: 18px;
+	}
+	/* Fingers need a bigger target than a cursor does. */
+	@media (pointer: coarse) {
+		.quiet {
+			width: 44px;
+			height: 44px;
+		}
 	}
 	.quiet.active {
 		border-color: var(--th-accent);

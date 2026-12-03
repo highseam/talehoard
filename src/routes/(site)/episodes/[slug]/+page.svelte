@@ -66,6 +66,7 @@
 	<title>{title}</title>
 	<meta name="description" content={description} />
 	<link rel="canonical" href={url} />
+	{#if data.startAt}<meta name="robots" content="noindex" />{/if}
 	<meta property="og:type" content="article" />
 	<meta property="og:title" content={episode.title} />
 	<meta property="og:description" content={description} />
@@ -88,7 +89,11 @@
 
 		<div class="actions">
 			{#if data.playable}
-				<PlayButton episode={data.playable} label="Play episode" />
+				<PlayButton
+					episode={data.playable}
+					at={data.startAt ?? undefined}
+					label={data.startAt ? `Play from ${formatTime(data.startAt)}` : 'Play episode'}
+				/>
 			{/if}
 			{#if episode.listenLinks.length}
 				<p class="links">
@@ -222,6 +227,14 @@
 	.main section + section,
 	.side section + section {
 		margin-top: 44px;
+	}
+	/* Chapters stay in view beside a long transcript, where there is room. */
+	@media (min-width: 901px) and (min-height: 820px) {
+		.side {
+			position: sticky;
+			top: 24px;
+			align-self: start;
+		}
 	}
 	.people {
 		list-style: none;

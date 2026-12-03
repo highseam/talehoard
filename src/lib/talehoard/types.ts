@@ -59,7 +59,10 @@ export interface EpisodeView {
 	guests: PersonView[];
 	topics: string[];
 	chapters: ChapterView[];
+	/** Parsed lines. Empty in lists, where only `hasTimedTranscript` is filled in. */
 	transcript: TranscriptSegment[];
+	/** Whether a transcript with timestamps exists, so the feed can link to it. */
+	hasTimedTranscript: boolean;
 	/** Structured rich text nodes, rendered with highseam's RichTextRenderer. */
 	notes: unknown;
 	seoTitle: string | null;

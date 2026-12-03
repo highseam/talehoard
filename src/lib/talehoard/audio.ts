@@ -77,19 +77,29 @@ export async function serveAudio(request: Request, options: ServeAudioOptions): 
 		if (!head) return new Response('Not found', { status: 404 });
 		const contentType = head.httpMetadata?.contentType ?? 'application/octet-stream';
 		const headers = baseHeaders(contentType, head.httpEtag);
-		const resolved = resolveRange(parsed, head.size);
+
+		// The file a client already has: nothing to send.
+		if (request.headers.get('if-none-match') === head.httpEtag) {
+			return new Response(null, { status: 304, headers });
+		}
+		// A resume that names a different version of the file gets the whole
+		// file, not a slice that would not join up with what it holds.
+		const ifRange = request.headers.get('if-range');
+		const range: ParsedRange = ifRange && ifRange !== head.httpEtag ? { kind: 'none' } : parsed;
+
+		const resolved = resolveRange(range, head.size);
 		if (!resolved) {
 			headers.set('content-range', `bytes */${head.size}`);
 			return new Response('Range not satisfiable', { status: 416, headers });
 		}
 		const length = resolved.end - resolved.start + 1;
 		headers.set('content-length', String(length));
-		const partial = parsed.kind !== 'none';
+		const partial = range.kind !== 'none';
 		if (partial) headers.set('content-range', `bytes ${resolved.start}-${resolved.end}/${head.size}`);
 		if (isHead) return new Response(null, { status: partial ? 206 : 200, headers });
 
-		const range: R2Range = { offset: resolved.start, length };
-		const object = await bucket.get(key, partial ? { range } : undefined);
+		const slice: R2Range = { offset: resolved.start, length };
+		const object = await bucket.get(key, partial ? { range: slice } : undefined);
 		if (!object) return new Response('Not found', { status: 404 });
 		return new Response(object.body as unknown as BodyInit, { status: partial ? 206 : 200, headers });
 	}

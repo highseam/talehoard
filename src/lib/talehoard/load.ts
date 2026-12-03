@@ -10,6 +10,7 @@ import { probeMp3 } from './mp3';
 import { parseHex, schemeName, themeName } from './themes';
 import { parseTime } from './time';
 import { parseTranscript } from './transcript';
+import { smartQuotes } from './typeset';
 import type {
 	AudioView,
 	ChapterView,
@@ -38,6 +39,12 @@ function text(value: unknown): string | null {
 	return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
 
+/** Text people read: trimmed, with typographic quotes. Not for slugs, URLs or ids. */
+function display(value: unknown): string | null {
+	const raw = text(value);
+	return raw === null ? null : smartQuotes(raw);
+}
+
 function asDoc(value: unknown): Doc | null {
 	return value && typeof value === 'object' && 'id' in value ? (value as Doc) : null;
 }
@@ -61,14 +68,14 @@ function links(value: unknown): ListenLink[] {
 
 function person(value: unknown): PersonView | null {
 	const doc = asDoc(value);
-	const name = text(doc?.name);
+	const name = display(doc?.name);
 	if (!doc || !name) return null;
 	return {
 		id: String(doc.id),
 		name,
 		slug: text(doc.slug),
-		role: text(doc.role),
-		bio: text(doc.bio),
+		role: display(doc.role),
+		bio: display(doc.bio),
 		photoUrl: uploadUrl(doc.photo)
 	};
 }
@@ -80,7 +87,7 @@ function people(value: unknown): PersonView[] {
 function chapters(value: unknown): ChapterView[] {
 	if (!Array.isArray(value)) return [];
 	return value
-		.map((row) => ({ start: parseTime(row?.start), title: text(row?.title), url: text(row?.url) }))
+		.map((row) => ({ start: parseTime(row?.start), title: display(row?.title), url: text(row?.url) }))
 		.filter((c): c is ChapterView => c.start !== null && c.title !== null)
 		.sort((a, b) => a.start - b.start);
 }
@@ -106,17 +113,30 @@ function audio(value: unknown): AudioView | null {
 	};
 }
 
-export function toEpisode(doc: Doc): EpisodeView {
+/** A line that opens with a clock time, or a WebVTT cue arrow. */
+const TIMED_LINE = /^\s*\[?\d{1,2}:\d{2}|-->/m;
+
+/**
+ * Map a CMS document to a view model. In `list` mode the transcript and show
+ * notes are left out: a home page or a 500-episode feed should not parse and
+ * carry every transcript just to print titles.
+ */
+export function toEpisode(doc: Doc, mode: 'full' | 'list' = 'full'): EpisodeView {
+	const rawTranscript = text(doc.transcript);
+	const transcript =
+		mode === 'full'
+			? parseTranscript(rawTranscript).map((segment) => ({ ...segment, text: smartQuotes(segment.text) }))
+			: [];
 	return {
 		id: String(doc.id),
 		slug: text(doc.slug) ?? String(doc.id),
-		title: text(doc.title) ?? 'Untitled',
+		title: display(doc.title) ?? 'Untitled',
 		source: doc.source === 'external' ? 'external' : 'hosted',
 		number: typeof doc.number === 'number' ? doc.number : null,
 		season: typeof doc.season === 'number' ? doc.season : null,
 		episodeType: doc.episodeType === 'trailer' || doc.episodeType === 'bonus' ? doc.episodeType : 'full',
 		publishedAt: text(doc.publishedAt),
-		excerpt: text(doc.excerpt),
+		excerpt: display(doc.excerpt),
 		explicit: doc.explicit === true,
 		guid: text(doc.guid) ?? String(doc.id),
 		audio: audio(doc.audio),
@@ -127,8 +147,10 @@ export function toEpisode(doc: Doc): EpisodeView {
 		guests: people(doc.guests),
 		topics: Array.isArray(doc.topics) ? doc.topics.filter((t): t is string => typeof t === 'string') : [],
 		chapters: chapters(doc.chapters),
-		transcript: parseTranscript(text(doc.transcript)),
-		notes: doc.notes ?? null,
+		transcript,
+		hasTimedTranscript:
+			mode === 'full' ? transcript.some((s) => s.start !== null) : rawTranscript !== null && TIMED_LINE.test(rawTranscript),
+		notes: mode === 'full' ? (doc.notes ?? null) : null,
 		seoTitle: text(doc.seoTitle),
 		seoDescription: text(doc.seoDescription)
 	};
@@ -140,9 +162,9 @@ export async function getShow({ cms }: Stores): Promise<ShowView> {
 	const subcategory = text(doc.subcategory);
 	const prefixes = Array.isArray(doc.trackingPrefixes) ? doc.trackingPrefixes : [];
 	return {
-		title: text(doc.title) ?? 'My podcast',
-		description: text(doc.description) ?? '',
-		author: text(doc.author) ?? '',
+		title: display(doc.title) ?? 'My podcast',
+		description: display(doc.description) ?? '',
+		author: display(doc.author) ?? '',
 		ownerName: text(doc.ownerName),
 		ownerEmail: text(doc.ownerEmail),
 		language: text(doc.language) ?? 'en',
@@ -196,7 +218,7 @@ export async function listEpisodes(st: Stores, args: { limit?: number; page?: nu
 	const now = Date.now();
 	const episodes: EpisodeView[] = [];
 	for (const doc of result.docs) {
-		const episode = toEpisode(doc);
+		const episode = toEpisode(doc, 'list');
 		// A published document with a future release date is not out yet.
 		if (episode.publishedAt && new Date(episode.publishedAt).getTime() > now) continue;
 		await ensureDuration(st, doc, episode);

@@ -1,15 +1,40 @@
 <script lang="ts">
 	import '$lib/talehoard/themes/index.css';
 	import Player from '$lib/talehoard/components/Player.svelte';
+	import { onNavigate } from '$app/navigation';
 	import { accentStyle } from '$lib/talehoard/themes';
+	import { FONT_PRELOAD } from '$lib/talehoard/themes/fonts';
 	import type { LayoutData } from './$types';
 	import type { Snippet } from 'svelte';
 
 	let { data, children }: { data: LayoutData; children: Snippet } = $props();
+
+	const font = $derived(FONT_PRELOAD[data.show.theme]);
+	const scheme = $derived(data.show.scheme);
+
+	// Pages cross-fade on navigation where the browser supports it. The player
+	// bar has its own transition name, so it holds still while they do.
+	onNavigate((navigation) => {
+		if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		return new Promise((resolve) => {
+			document.startViewTransition(async () => {
+				resolve();
+				await navigation.complete;
+			});
+		});
+	});
 </script>
 
 <svelte:head>
 	<link rel="alternate" type="application/rss+xml" title={data.show.title} href="/feed.xml" />
+	{#if font}<link rel="preload" as="font" type="font/woff2" href={font} crossorigin="anonymous" />{/if}
+	<!-- The browser's own chrome matches the page on phones. -->
+	{#if scheme === 'auto'}
+		<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+		<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+	{:else}
+		<meta name="theme-color" content={scheme === 'dark' ? '#000000' : '#ffffff'} />
+	{/if}
 </svelte:head>
 
 <div class="th-site" data-theme={data.show.theme} data-scheme={data.show.scheme} style={accentStyle(data.show.accent)}>
@@ -41,6 +66,16 @@
 <style>
 	:global(body) {
 		margin: 0;
+	}
+	/* A quick cross-fade between pages; the default is slow enough to notice. */
+	:global(::view-transition-old(root)),
+	:global(::view-transition-new(root)) {
+		animation-duration: 140ms;
+	}
+	.site-header,
+	.site-footer {
+		padding-left: env(safe-area-inset-left, 0px);
+		padding-right: env(safe-area-inset-right, 0px);
 	}
 	.th-site {
 		display: flex;

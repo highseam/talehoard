@@ -4,7 +4,8 @@
 	 * layouts alive across client-side navigation, so the audio keeps playing
 	 * while the visitor moves between pages.
 	 */
-	import { close, nextRate, player, seekBy } from '../player.svelte';
+	import { onMount } from 'svelte';
+	import { close, finished, nextRate, player, rememberPosition, restorePreferences, seekBy } from '../player.svelte';
 	import { formatTime } from '../time';
 
 	let audio: HTMLAudioElement | undefined = $state();
@@ -44,9 +45,47 @@
 		navigator.mediaSession.setActionHandler('seekforward', () => seekBy(30));
 	});
 
+	onMount(() => {
+		restorePreferences();
+		// Leaving the page mid-episode: note the spot so it resumes next time.
+		const remember = () => rememberPosition();
+		addEventListener('pagehide', remember);
+		return () => removeEventListener('pagehide', remember);
+	});
+
+	// Save the position every few seconds of playback, not on every tick.
+	let lastSaved = 0;
+	function tick() {
+		if (!audio) return;
+		player.currentTime = audio.currentTime;
+		if (Math.abs(audio.currentTime - lastSaved) >= 5) {
+			lastSaved = audio.currentTime;
+			rememberPosition();
+		}
+	}
+
+	/**
+	 * Keyboard: space or K to play and pause, J or left arrow back 15 seconds,
+	 * L or right arrow forward 30. Ignored while typing or when a control has
+	 * focus, so space still activates the focused button.
+	 */
+	function shortcuts(event: KeyboardEvent) {
+		if (!player.episode || event.metaKey || event.ctrlKey || event.altKey) return;
+		const target = event.target as HTMLElement | null;
+		if (target?.closest('input, textarea, select, button, a, summary, [contenteditable]')) return;
+		const key = event.key.toLowerCase();
+		if (key === ' ' || key === 'k') player.playing = !player.playing;
+		else if (key === 'j' || key === 'arrowleft') seekBy(-15);
+		else if (key === 'l' || key === 'arrowright') seekBy(30);
+		else return;
+		event.preventDefault();
+	}
+
 	const shown = $derived(scrubbing ? scrubValue : player.currentTime);
 	const total = $derived(player.duration || player.episode?.duration || 0);
 </script>
+
+<svelte:window onkeydown={shortcuts} />
 
 {#if player.episode}
 	<div class="spacer" aria-hidden="true"></div>
@@ -55,11 +94,19 @@
 			bind:this={audio}
 			src={player.episode.audioUrl}
 			preload="metadata"
-			ontimeupdate={() => audio && (player.currentTime = audio.currentTime)}
+			ontimeupdate={tick}
 			ondurationchange={() => audio && Number.isFinite(audio.duration) && (player.duration = audio.duration)}
 			onplay={() => (player.playing = true)}
-			onpause={() => (player.playing = false)}
-			onended={() => (player.playing = false)}
+			onpause={() => {
+				player.playing = false;
+				player.loading = false;
+				rememberPosition();
+			}}
+			onwaiting={() => (player.loading = true)}
+			onloadstart={() => (player.loading = player.playing)}
+			onplaying={() => (player.loading = false)}
+			oncanplay={() => (player.loading = false)}
+			onended={finished}
 		></audio>
 
 		<div class="inner">
@@ -77,8 +124,10 @@
 				<button
 					type="button"
 					class="toggle"
+					class:loading={player.loading}
 					onclick={() => (player.playing = !player.playing)}
 					aria-label={player.playing ? 'Pause' : 'Play'}
+					aria-busy={player.loading}
 				>
 					<svg viewBox="0 0 24 24" aria-hidden="true">
 						{#if player.playing}
@@ -126,7 +175,7 @@
 
 <style>
 	.spacer {
-		height: var(--th-player-height);
+		height: calc(var(--th-player-height) + env(safe-area-inset-bottom, 0px));
 	}
 	.bar {
 		position: fixed;
@@ -135,6 +184,10 @@
 		background: var(--th-player-bg);
 		color: var(--th-player-ink);
 		border-top: 1px solid color-mix(in srgb, var(--th-player-ink) 14%, transparent);
+		/* Clear the home indicator and rounded corners on phones. */
+		padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+		/* Stays put while pages cross-fade underneath it. */
+		view-transition-name: th-player;
 	}
 	.inner {
 		max-width: 1180px;
@@ -215,6 +268,33 @@
 		height: 24px;
 		fill: currentColor;
 	}
+	.toggle {
+		position: relative;
+		transition: transform 80ms ease-out;
+	}
+	.toggle:active {
+		transform: scale(0.94);
+	}
+	/* Buffering: a ring turns around the button until audio arrives. */
+	.toggle.loading::after {
+		content: '';
+		position: absolute;
+		inset: -4px;
+		border-radius: inherit;
+		border: 2px solid color-mix(in srgb, var(--th-player-ink) 25%, transparent);
+		border-top-color: var(--th-player-accent);
+		animation: th-spin 0.8s linear infinite;
+	}
+	@keyframes th-spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.toggle.loading::after {
+			animation: none;
+		}
+	}
 	.timeline {
 		display: flex;
 		align-items: center;
@@ -287,7 +367,7 @@
 
 	@media (max-width: 760px) {
 		.spacer {
-			height: 112px;
+			height: calc(112px + env(safe-area-inset-bottom, 0px));
 		}
 		.inner {
 			grid-template-columns: auto minmax(0, 1fr) auto auto;

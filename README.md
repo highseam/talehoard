@@ -14,7 +14,8 @@ Built on [highseam](https://highseam.com), which supplies the admin, the databas
 - **Audio streaming** at `/audio/<key>`, straight from R2 with HTTP range support, so apps can seek and resume. No public bucket or custom domain needed.
 - **Durations read from the file.** The first time an episode is shown, a few kilobytes of the MP3 are read to get its exact length. Nothing to type in.
 - **Public site**: home page, episode pages with show notes, chapters and transcript. Clicking a chapter or a transcript line plays from that point.
-- **Persistent player** with skip, speed and scrubbing, plus lock-screen controls.
+- **Persistent player** with skip, speed and scrubbing, plus lock-screen controls. It remembers where each episode was left and the chosen speed, shows when audio is buffering, and takes keyboard shortcuts: space or K to play and pause, J and L (or the arrow keys) to skip.
+- **Links to a moment.** `?t=2:05` on an episode URL starts playback there, and every transcript timestamp is such a link.
 - **Embeddable player** at `/embed/<slug>` for other sites, with copy-paste code on each episode page.
 - **Click-to-load embeds** for YouTube, Vimeo, Spotify and Apple Podcasts. Nothing loads from them until the visitor asks.
 - **Stats prefixes** (OP3, Podtrac and the like) applied to audio links in the feed.
@@ -45,7 +46,7 @@ Other commands:
 | Command | What it does |
 | --- | --- |
 | `pnpm check` | Type check |
-| `pnpm test` | Unit tests (feed, MP3 parsing, transcripts, range requests) |
+| `pnpm test` | Unit tests (feed, MP3 parsing, transcripts, audio requests, document mapping, themes, player memory) |
 | `pnpm build` | Production build |
 | `pnpm preview` | Run the build in the Workers runtime (`wrangler dev`) |
 
