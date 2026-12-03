@@ -8,7 +8,8 @@
  *   pnpm seed --audio ~/code/podcast-gen/out   # in another
  *
  * Options:
- *   --url <origin>       Site to seed. Default http://127.0.0.1:5173
+ *   --url <origin>       Site to seed. Default: the dev server on port 5173,
+ *                        tried as localhost, 127.0.0.1 and [::1]
  *   --demo <dir>         Demo folder. Default demo/nowhere-else-to-be
  *   --audio <dir>        Folder holding the audio files named in show.json.
  *                        Default <demo>/audio
@@ -27,7 +28,11 @@ function option(name, fallback) {
 }
 
 const expand = (path) => resolve(path.startsWith('~') ? join(homedir(), path.slice(1)) : path);
-const origin = option('url', 'http://127.0.0.1:5173').replace(/\/$/, '');
+// Vite binds the dev server to "localhost", which on macOS can mean IPv6 only
+// ([::1]), so 127.0.0.1 alone is not a safe default. Try each spelling.
+const DEFAULT_ORIGINS = ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://[::1]:5173'];
+const explicitUrl = option('url', null);
+let origin = (explicitUrl ?? DEFAULT_ORIGINS[0]).replace(/\/$/, '');
 const demoDir = expand(option('demo', 'demo/nowhere-else-to-be'));
 const audioDir = expand(option('audio', join(demoDir, 'audio')));
 const email = option('email', 'admin@example.com');
@@ -81,6 +86,38 @@ async function signIn() {
 	cookie = `hs_token=${token}`;
 }
 
+/**
+ * Find the running site and make sure it is a Talehoard site before anything
+ * is written to it: another project's dev server may be on the same port.
+ */
+async function findSite() {
+	const candidates = explicitUrl ? [origin] : DEFAULT_ORIGINS;
+	const failures = [];
+	for (const candidate of candidates) {
+		let response;
+		try {
+			response = await fetch(`${candidate}/feed.xml`, { redirect: 'manual', signal: AbortSignal.timeout(8000) });
+		} catch (err) {
+			failures.push(`  ${candidate}: no answer (${err.cause?.code ?? err.name})`);
+			continue;
+		}
+		const body = await response.text().catch(() => '');
+		if (response.ok && body.includes('<generator>Talehoard</generator>')) return candidate;
+		failures.push(`  ${candidate}: answered ${response.status}, but it is not a Talehoard site`);
+	}
+	console.error(
+		[
+			'Could not find a running Talehoard site:',
+			...failures,
+			'',
+			'Start it with `pnpm dev` in another terminal and leave it running.',
+			'If it is on a different port (Vite prints the address), pass it:',
+			'  pnpm seed --url http://localhost:5174 --audio <folder>'
+		].join('\n')
+	);
+	process.exit(1);
+}
+
 async function main() {
 	const demo = JSON.parse(await readFile(join(demoDir, 'show.json'), 'utf-8'));
 
@@ -90,6 +127,7 @@ async function main() {
 		process.exit(1);
 	}
 
+	origin = await findSite();
 	await signIn();
 	console.log(`Signed in to ${origin} as ${email}`);
 
@@ -142,6 +180,6 @@ async function main() {
 }
 
 main().catch((err) => {
-	console.error(err.message ?? err);
+	console.error(err.cause?.code ? `${err.message} (${err.cause.code})` : (err.message ?? err));
 	process.exit(1);
 });
