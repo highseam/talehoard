@@ -1,0 +1,324 @@
+/**
+ * The podcast content model, as a highseam plugin.
+ *
+ * A highseam plugin is a config transform, so this adds collections, a global
+ * and embed providers to whatever config it is given. Routes (feed, audio,
+ * pages) are not something a plugin can add; those live under src/routes.
+ */
+import type {
+	AccessFn,
+	CMSConfig,
+	CollectionConfig,
+	EmbedProviderConfig,
+	Field,
+	GlobalConfig
+} from 'highseam/core/types.js';
+
+export interface PodcastOptions {
+	/** Slug of the image upload collection used for artwork and photos. */
+	media?: string;
+	/** Upload limit for audio files, in bytes. Request bodies are capped at 100 MB on Cloudflare's Free and Pro plans. */
+	maxAudioBytes?: number;
+}
+
+const isLoggedIn: AccessFn = ({ req }) => Boolean(req.user);
+
+export const PLATFORMS = [
+	{ label: 'Apple Podcasts', value: 'apple' },
+	{ label: 'Spotify', value: 'spotify' },
+	{ label: 'YouTube', value: 'youtube' },
+	{ label: 'Pocket Casts', value: 'pocketcasts' },
+	{ label: 'Overcast', value: 'overcast' },
+	{ label: 'Amazon Music', value: 'amazon' },
+	{ label: 'Castro', value: 'castro' },
+	{ label: 'RSS feed', value: 'rss' },
+	{ label: 'Other', value: 'other' }
+];
+
+export function platformLabel(value: string): string {
+	return PLATFORMS.find((p) => p.value === value)?.label ?? value;
+}
+
+/** Apple Podcasts top-level categories. */
+export const CATEGORIES = [
+	'Arts',
+	'Business',
+	'Comedy',
+	'Education',
+	'Fiction',
+	'Government',
+	'History',
+	'Health & Fitness',
+	'Kids & Family',
+	'Leisure',
+	'Music',
+	'News',
+	'Religion & Spirituality',
+	'Science',
+	'Society & Culture',
+	'Sports',
+	'Technology',
+	'True Crime',
+	'TV & Film'
+];
+
+/** Spotify and Apple Podcasts embeds, added to highseam's built-in YouTube and Vimeo. */
+export const EMBED_PROVIDERS: EmbedProviderConfig[] = [
+	{
+		name: 'spotify',
+		hosts: ['open.spotify.com'],
+		// /episode/<id> or /show/<id>; the embed player lives at /embed/<type>/<id>.
+		extractId: (url) => {
+			const match = /^\/(?:embed\/)?(episode|show)\/([A-Za-z0-9]{10,40})/.exec(url.pathname);
+			return match ? `${match[1]}/${match[2]}` : null;
+		}
+	},
+	{
+		name: 'apple-podcasts',
+		hosts: ['podcasts.apple.com'],
+		// /<country>/podcast/<slug>/id<show>?i=<episode>; the embed host mirrors the path.
+		extractId: (url) => {
+			if (!/\/podcast\/[^/]+\/id\d+/.test(url.pathname)) return null;
+			const episode = url.searchParams.get('i');
+			return `${url.pathname.replace(/^\//, '')}${episode && /^\d+$/.test(episode) ? `?i=${episode}` : ''}`;
+		}
+	}
+];
+
+export function slugify(input: string): string {
+	return input
+		.toLowerCase()
+		.normalize('NFKD')
+		.replace(/[̀-ͯ]/g, '')
+		.replace(/['’]/g, '')
+		.replace(/[^a-z0-9]+/g, '-')
+		.replace(/^-+|-+$/g, '')
+		.slice(0, 96);
+}
+
+const linkFields: Field[] = [
+	{ name: 'platform', type: 'select', required: true, options: PLATFORMS },
+	{ name: 'url', type: 'text', required: true, admin: { placeholder: 'https://' } }
+];
+
+function audioCollection(options: PodcastOptions): CollectionConfig {
+	return {
+		slug: 'audio',
+		upload: {
+			mimeTypes: ['audio/'],
+			maxFileSize: options.maxAudioBytes ?? 95 * 1024 * 1024
+		},
+		admin: { useAsTitle: 'filename', defaultColumns: ['filename', 'duration', 'filesize'] },
+		access: { read: () => true, create: isLoggedIn, update: isLoggedIn, delete: isLoggedIn },
+		fields: [
+			{
+				name: 'duration',
+				type: 'number',
+				admin: { readOnly: true, description: 'Seconds. Read from the file the first time it is needed.' }
+			}
+		]
+	};
+}
+
+function peopleCollection(media: string): CollectionConfig {
+	return {
+		slug: 'people',
+		admin: { useAsTitle: 'name', defaultColumns: ['name', 'role'] },
+		access: { read: () => true, create: isLoggedIn, update: isLoggedIn, delete: isLoggedIn },
+		hooks: {
+			beforeValidate: [
+				({ data }) => {
+					if (data && !data.slug && typeof data.name === 'string') data.slug = slugify(data.name);
+					return data;
+				}
+			]
+		},
+		fields: [
+			{ name: 'name', type: 'text', required: true },
+			{ name: 'slug', type: 'text', unique: true, admin: { description: 'Filled from the name when left empty' } },
+			{ name: 'role', type: 'text', admin: { placeholder: 'Host, producer, guest…' } },
+			{ name: 'bio', type: 'textarea' },
+			{ name: 'photo', type: 'upload', relationTo: media, admin: { position: 'sidebar' } }
+		]
+	};
+}
+
+function episodesCollection(media: string): CollectionConfig {
+	return {
+		slug: 'episodes',
+		versions: { drafts: true, schedulePublish: true },
+		admin: {
+			useAsTitle: 'title',
+			defaultColumns: ['title', 'number', 'publishedAt', '_status'],
+			groupsAs: 'tabs'
+		},
+		access: {
+			read: ({ req }) => (req.user ? true : { _status: { equals: 'published' } }),
+			create: isLoggedIn,
+			update: isLoggedIn,
+			delete: isLoggedIn
+		},
+		hooks: {
+			beforeValidate: [
+				({ data, operation }) => {
+					if (!data) return data;
+					if (!data.slug && typeof data.title === 'string') data.slug = slugify(data.title);
+					// The GUID identifies the episode to podcast apps forever; set once, never changed.
+					if (operation === 'create' && !data.guid) data.guid = crypto.randomUUID();
+					if (operation === 'create' && !data.publishedAt) data.publishedAt = new Date().toISOString();
+					return data;
+				}
+			]
+		},
+		fields: [
+			{ name: 'title', type: 'text', required: true },
+			{ name: 'slug', type: 'text', unique: true, admin: { description: 'Filled from the title when left empty' } },
+			{
+				name: 'excerpt',
+				type: 'textarea',
+				maxLength: 400,
+				admin: { description: 'One or two sentences. Shown on cards, in the feed and in search results.' }
+			},
+			{ name: 'notes', label: 'Show notes', type: 'richText', uploads: media },
+
+			{
+				name: 'source',
+				type: 'select',
+				defaultValue: 'hosted',
+				options: [
+					{ label: 'Hosted: our audio, in our feed', value: 'hosted' },
+					{ label: "External: an appearance on someone else's show", value: 'external' }
+				],
+				admin: { group: 'Media' }
+			},
+			{
+				name: 'audio',
+				type: 'upload',
+				relationTo: 'audio',
+				admin: { group: 'Media', description: 'MP3 or M4A. Hosted episodes need this to appear in the feed.' }
+			},
+			{
+				name: 'embed',
+				type: 'embed',
+				admin: {
+					group: 'Media',
+					description: 'A YouTube, Vimeo, Spotify or Apple Podcasts link. Shown as a click-to-load player.'
+				}
+			},
+			{ name: 'cover', type: 'upload', relationTo: media, admin: { group: 'Media', description: 'Falls back to the show artwork' } },
+			{ name: 'listenLinks', label: 'Listen links', type: 'array', fields: linkFields, admin: { group: 'Media' } },
+
+			{
+				name: 'chapters',
+				type: 'array',
+				admin: { group: 'Chapters & transcript' },
+				fields: [
+					{ name: 'start', type: 'text', required: true, admin: { placeholder: '12:30' } },
+					{ name: 'title', type: 'text', required: true },
+					{ name: 'url', type: 'text', admin: { placeholder: 'Optional link' } }
+				]
+			},
+			{
+				name: 'transcript',
+				type: 'textarea',
+				admin: {
+					group: 'Chapters & transcript',
+					description: 'One line per turn, like "[0:12] Maya: Define everyone I know." Timestamps and names are optional. A pasted WebVTT file works too.'
+				}
+			},
+
+			{ name: 'hosts', type: 'relationship', relationTo: 'people', hasMany: true, admin: { group: 'People & topics' } },
+			{ name: 'guests', type: 'relationship', relationTo: 'people', hasMany: true, admin: { group: 'People & topics' } },
+			{ name: 'topics', type: 'json', admin: { editor: 'tags', group: 'People & topics' } },
+
+			{ name: 'seoTitle', label: 'Search title', type: 'text', admin: { group: 'Search' } },
+			{ name: 'seoDescription', label: 'Search description', type: 'textarea', admin: { group: 'Search' } },
+
+			{ name: 'publishedAt', label: 'Release date', type: 'date', admin: { position: 'sidebar' } },
+			{ name: 'number', label: 'Episode number', type: 'number', admin: { position: 'sidebar' } },
+			{ name: 'season', type: 'number', admin: { position: 'sidebar' } },
+			{
+				name: 'episodeType',
+				label: 'Type',
+				type: 'select',
+				defaultValue: 'full',
+				options: [
+					{ label: 'Full', value: 'full' },
+					{ label: 'Trailer', value: 'trailer' },
+					{ label: 'Bonus', value: 'bonus' }
+				],
+				admin: { position: 'sidebar' }
+			},
+			{ name: 'explicit', type: 'checkbox', admin: { position: 'sidebar' } },
+			{
+				name: 'guid',
+				label: 'GUID',
+				type: 'text',
+				admin: { position: 'sidebar', readOnly: true, description: 'Identifies this episode to podcast apps. Never changes.' }
+			}
+		]
+	};
+}
+
+function showGlobal(media: string): GlobalConfig {
+	return {
+		slug: 'show',
+		label: 'Show settings',
+		access: { read: () => true, update: isLoggedIn },
+		fields: [
+			{ name: 'title', type: 'text', required: true, defaultValue: 'My podcast' },
+			{ name: 'description', type: 'textarea', admin: { description: 'What the show is about. Shown in podcast apps.' } },
+			{ name: 'author', type: 'text', admin: { description: 'Who makes it, as listeners should see it' } },
+			{
+				name: 'artwork',
+				type: 'upload',
+				relationTo: media,
+				admin: { description: 'Square, 1400 to 3000 pixels. Apple Podcasts requires it.' }
+			},
+			{ name: 'category', type: 'select', options: CATEGORIES.map((c) => ({ label: c, value: c })), admin: { group: 'Directory listing' } },
+			{
+				name: 'subcategory',
+				type: 'text',
+				admin: { group: 'Directory listing', description: "Optional. Must be one of Apple's subcategories for the category above." }
+			},
+			{ name: 'language', type: 'text', defaultValue: 'en', admin: { group: 'Directory listing', description: 'Language code, like en or en-AU' } },
+			{ name: 'explicit', type: 'checkbox', admin: { group: 'Directory listing' } },
+			{ name: 'ownerName', label: 'Owner name', type: 'text', admin: { group: 'Directory listing' } },
+			{
+				name: 'ownerEmail',
+				label: 'Owner email',
+				type: 'email',
+				admin: { group: 'Directory listing', description: 'Published in the feed. Apple and Spotify use it to verify you own the show.' }
+			},
+			{ name: 'copyright', type: 'text', admin: { group: 'Directory listing' } },
+			{ name: 'links', label: 'Subscribe links', type: 'array', fields: linkFields, admin: { group: 'Subscribe & stats' } },
+			{
+				name: 'trackingPrefixes',
+				label: 'Stats prefixes',
+				type: 'array',
+				admin: {
+					group: 'Subscribe & stats',
+					description: 'Optional download analytics, such as https://op3.dev/e/. Applied to audio links in the feed, in this order.'
+				},
+				fields: [{ name: 'prefix', type: 'text', required: true, admin: { placeholder: 'https://op3.dev/e/' } }]
+			}
+		]
+	};
+}
+
+/** Add the podcast collections, the show settings and the embed providers to a highseam config. */
+export function podcast(options: PodcastOptions = {}) {
+	const media = options.media ?? 'media';
+	return (config: CMSConfig): CMSConfig => ({
+		...config,
+		collections: [episodesCollection(media), peopleCollection(media), audioCollection(options), ...config.collections],
+		globals: [showGlobal(media), ...(config.globals ?? [])],
+		embeds: {
+			...config.embeds,
+			providers: [
+				...(config.embeds?.providers ?? []),
+				...EMBED_PROVIDERS.filter((p) => !config.embeds?.providers?.some((existing) => existing.name === p.name))
+			]
+		}
+	});
+}

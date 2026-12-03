@@ -1,0 +1,92 @@
+/** View models: what the feed and the pages work with, independent of the CMS documents. */
+import type { TranscriptSegment } from './transcript';
+
+export interface PersonView {
+	id: string;
+	name: string;
+	slug: string | null;
+	role: string | null;
+	bio: string | null;
+	photoUrl: string | null;
+}
+
+export interface ChapterView {
+	start: number;
+	title: string;
+	url: string | null;
+}
+
+export interface ListenLink {
+	platform: string;
+	url: string;
+}
+
+export interface EmbedView {
+	provider: string;
+	embedId: string;
+	title: string | null;
+	thumbUrl: string | null;
+}
+
+export interface AudioView {
+	/** Site-relative URL of the audio route, e.g. /audio/abc.mp3. */
+	path: string;
+	bytes: number;
+	mimeType: string;
+	/** Seconds. Null until the file has been probed. */
+	duration: number | null;
+}
+
+export interface EpisodeView {
+	id: string;
+	slug: string;
+	title: string;
+	/** 'hosted' episodes carry audio and appear in the feed; 'external' ones are embeds of someone else's show. */
+	source: 'hosted' | 'external';
+	number: number | null;
+	season: number | null;
+	episodeType: 'full' | 'trailer' | 'bonus';
+	publishedAt: string | null;
+	excerpt: string | null;
+	explicit: boolean;
+	guid: string;
+	audio: AudioView | null;
+	coverUrl: string | null;
+	embed: EmbedView | null;
+	listenLinks: ListenLink[];
+	hosts: PersonView[];
+	guests: PersonView[];
+	topics: string[];
+	chapters: ChapterView[];
+	transcript: TranscriptSegment[];
+	/** Structured rich text nodes, rendered with highseam's RichTextRenderer. */
+	notes: unknown;
+	seoTitle: string | null;
+	seoDescription: string | null;
+}
+
+export interface ShowView {
+	title: string;
+	description: string;
+	author: string;
+	ownerName: string | null;
+	ownerEmail: string | null;
+	language: string;
+	category: string | null;
+	explicit: boolean;
+	copyright: string | null;
+	artworkUrl: string | null;
+	links: ListenLink[];
+	/** Analytics prefixes applied to enclosure URLs in the feed, in order. */
+	trackingPrefixes: string[];
+}
+
+/** The subset the player needs; small enough to hand between pages. */
+export interface PlayerEpisode {
+	slug: string;
+	title: string;
+	showTitle: string;
+	audioUrl: string;
+	duration: number | null;
+	coverUrl: string | null;
+}

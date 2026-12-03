@@ -1,0 +1,130 @@
+/*
+ * Talehoard public theme. Everything visual hangs off these tokens, so a
+ * show can restyle the whole site by overriding them in its own stylesheet.
+ * Rules are scoped to .th-site and .th-embed so the admin is never affected.
+ */
+.th-site,
+.th-embed {
+	--th-bg: #f4ede1;
+	--th-surface: #fbf7ef;
+	--th-ink: #1d1a16;
+	--th-muted: #6b6257;
+	--th-line: #ddd2c0;
+	--th-accent: #b4461a;
+	--th-accent-soft: #f3dccb;
+	--th-on-accent: #fff7ec;
+	--th-player-bg: #1d1a16;
+	--th-player-ink: #f4ede1;
+	--th-player-muted: #b8ad9c;
+	--th-font-display: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+	--th-font-body: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+	--th-radius: 10px;
+	--th-measure: 68ch;
+	--th-player-height: 76px;
+
+	box-sizing: border-box;
+	min-height: 100vh;
+	background: var(--th-bg);
+	color: var(--th-ink);
+	font-family: var(--th-font-body);
+	font-size: 17px;
+	line-height: 1.6;
+	-webkit-font-smoothing: antialiased;
+}
+
+.th-site *,
+.th-site *::before,
+.th-site *::after,
+.th-embed *,
+.th-embed *::before,
+.th-embed *::after {
+	box-sizing: border-box;
+}
+
+.th-site :is(h1, h2, h3),
+.th-embed :is(h1, h2, h3) {
+	font-family: var(--th-font-display);
+	font-weight: 600;
+	line-height: 1.15;
+	letter-spacing: -0.01em;
+	margin: 0;
+}
+
+.th-site p {
+	margin: 0 0 1em;
+}
+
+.th-site a {
+	color: inherit;
+	text-decoration-color: var(--th-line);
+	text-underline-offset: 0.18em;
+}
+
+.th-site a:hover {
+	text-decoration-color: var(--th-accent);
+}
+
+.th-site :is(a, button, input, summary):focus-visible,
+.th-embed :is(a, button, input):focus-visible {
+	outline: 2px solid var(--th-accent);
+	outline-offset: 2px;
+}
+
+.th-site button,
+.th-embed button {
+	font: inherit;
+	color: inherit;
+	cursor: pointer;
+}
+
+.th-wrap {
+	max-width: 1080px;
+	margin: 0 auto;
+	padding: 0 24px;
+}
+
+.th-eyebrow {
+	font-size: 0.78rem;
+	font-weight: 600;
+	letter-spacing: 0.09em;
+	text-transform: uppercase;
+	color: var(--th-muted);
+}
+
+/* Doubled class: section titles are often <h2>, and must not pick up the display font. */
+.th-site .th-section-title.th-section-title {
+	font-family: var(--th-font-body);
+	font-size: 0.78rem;
+	font-weight: 700;
+	letter-spacing: 0.09em;
+	text-transform: uppercase;
+	color: var(--th-muted);
+	margin: 0 0 12px;
+}
+
+/* Show notes rendered by highseam's RichTextRenderer. */
+.th-prose {
+	max-width: var(--th-measure);
+}
+.th-prose :is(h2, h3) {
+	margin: 1.6em 0 0.5em;
+}
+.th-prose img {
+	max-width: 100%;
+	height: auto;
+	border-radius: var(--th-radius);
+}
+.th-prose blockquote {
+	margin: 1.2em 0;
+	padding-left: 1em;
+	border-left: 3px solid var(--th-accent);
+	color: var(--th-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.th-site *,
+	.th-embed * {
+		transition: none !important;
+		scroll-behavior: auto !important;
+	}
+}

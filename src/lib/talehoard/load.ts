@@ -1,0 +1,224 @@
+/**
+ * Server-side reads: CMS documents in, view models out. Everything is read as
+ * an anonymous visitor, so highseam's access rules keep drafts out.
+ */
+import type { R2Bucket } from '@cloudflare/workers-types';
+import type { CMS } from 'highseam/core/cms.js';
+import type { Doc } from 'highseam/core/types.js';
+import { rangeReader } from './audio';
+import { probeMp3 } from './mp3';
+import { parseTime } from './time';
+import { parseTranscript } from './transcript';
+import type {
+	AudioView,
+	ChapterView,
+	EmbedView,
+	EpisodeView,
+	ListenLink,
+	PersonView,
+	PlayerEpisode,
+	ShowView
+} from './types';
+
+const anon = { user: null };
+const system = { overrideAccess: true };
+
+export interface Stores {
+	cms: CMS;
+	bucket?: R2Bucket;
+}
+
+/** `locals` and `platform` from a SvelteKit event → what the helpers need. */
+export function stores(locals: App.Locals, platform: App.Platform | undefined): Stores {
+	return { cms: locals.cms, bucket: platform?.env?.BUCKET };
+}
+
+function text(value: unknown): string | null {
+	return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
+function asDoc(value: unknown): Doc | null {
+	return value && typeof value === 'object' && 'id' in value ? (value as Doc) : null;
+}
+
+/** Storage key of an upload document: its URL is /media/<key>. */
+export function storageKey(upload: Doc | null): string | null {
+	const url = text(upload?.url);
+	return url?.startsWith('/media/') ? url.slice('/media/'.length) : null;
+}
+
+function uploadUrl(value: unknown): string | null {
+	return text(asDoc(value)?.url);
+}
+
+function links(value: unknown): ListenLink[] {
+	if (!Array.isArray(value)) return [];
+	return value
+		.map((row) => ({ platform: text(row?.platform) ?? 'other', url: text(row?.url) ?? '' }))
+		.filter((link) => /^https?:\/\//i.test(link.url));
+}
+
+function person(value: unknown): PersonView | null {
+	const doc = asDoc(value);
+	const name = text(doc?.name);
+	if (!doc || !name) return null;
+	return {
+		id: String(doc.id),
+		name,
+		slug: text(doc.slug),
+		role: text(doc.role),
+		bio: text(doc.bio),
+		photoUrl: uploadUrl(doc.photo)
+	};
+}
+
+function people(value: unknown): PersonView[] {
+	return Array.isArray(value) ? value.map(person).filter((p): p is PersonView => p !== null) : [];
+}
+
+function chapters(value: unknown): ChapterView[] {
+	if (!Array.isArray(value)) return [];
+	return value
+		.map((row) => ({ start: parseTime(row?.start), title: text(row?.title), url: text(row?.url) }))
+		.filter((c): c is ChapterView => c.start !== null && c.title !== null)
+		.sort((a, b) => a.start - b.start);
+}
+
+function embed(value: unknown): EmbedView | null {
+	if (!value || typeof value !== 'object') return null;
+	const raw = value as Record<string, unknown>;
+	const provider = text(raw.provider);
+	const embedId = text(raw.embedId) ?? text(raw.id);
+	if (!provider || !embedId) return null;
+	return { provider, embedId, title: text(raw.title), thumbUrl: text(raw.thumbUrl) };
+}
+
+function audio(value: unknown): AudioView | null {
+	const doc = asDoc(value);
+	const key = storageKey(doc);
+	if (!doc || !key) return null;
+	return {
+		path: `/audio/${key}`,
+		bytes: Number(doc.filesize) || 0,
+		mimeType: text(doc.mimeType) ?? 'audio/mpeg',
+		duration: typeof doc.duration === 'number' && doc.duration > 0 ? doc.duration : null
+	};
+}
+
+export function toEpisode(doc: Doc): EpisodeView {
+	return {
+		id: String(doc.id),
+		slug: text(doc.slug) ?? String(doc.id),
+		title: text(doc.title) ?? 'Untitled',
+		source: doc.source === 'external' ? 'external' : 'hosted',
+		number: typeof doc.number === 'number' ? doc.number : null,
+		season: typeof doc.season === 'number' ? doc.season : null,
+		episodeType: doc.episodeType === 'trailer' || doc.episodeType === 'bonus' ? doc.episodeType : 'full',
+		publishedAt: text(doc.publishedAt),
+		excerpt: text(doc.excerpt),
+		explicit: doc.explicit === true,
+		guid: text(doc.guid) ?? String(doc.id),
+		audio: audio(doc.audio),
+		coverUrl: uploadUrl(doc.cover),
+		embed: embed(doc.embed),
+		listenLinks: links(doc.listenLinks),
+		hosts: people(doc.hosts),
+		guests: people(doc.guests),
+		topics: Array.isArray(doc.topics) ? doc.topics.filter((t): t is string => typeof t === 'string') : [],
+		chapters: chapters(doc.chapters),
+		transcript: parseTranscript(text(doc.transcript)),
+		notes: doc.notes ?? null,
+		seoTitle: text(doc.seoTitle),
+		seoDescription: text(doc.seoDescription)
+	};
+}
+
+export async function getShow({ cms }: Stores): Promise<ShowView> {
+	const doc = await cms.findGlobal(anon, 'show', { depth: 1 });
+	const category = text(doc.category);
+	const subcategory = text(doc.subcategory);
+	const prefixes = Array.isArray(doc.trackingPrefixes) ? doc.trackingPrefixes : [];
+	return {
+		title: text(doc.title) ?? 'My podcast',
+		description: text(doc.description) ?? '',
+		author: text(doc.author) ?? '',
+		ownerName: text(doc.ownerName),
+		ownerEmail: text(doc.ownerEmail),
+		language: text(doc.language) ?? 'en',
+		category: category ? (subcategory ? `${category} > ${subcategory}` : category) : null,
+		explicit: doc.explicit === true,
+		copyright: text(doc.copyright),
+		artworkUrl: uploadUrl(doc.artwork),
+		links: links(doc.links),
+		trackingPrefixes: prefixes.map((row) => text(row?.prefix)).filter((p): p is string => p !== null)
+	};
+}
+
+/**
+ * Fill in an audio file's duration the first time it is needed, by reading a
+ * few kilobytes of the file, and save it on the audio document.
+ */
+async function ensureDuration(st: Stores, episodeDoc: Doc, episode: EpisodeView): Promise<void> {
+	if (!episode.audio || episode.audio.duration !== null) return;
+	const audioDoc = asDoc(episodeDoc.audio);
+	const key = storageKey(audioDoc);
+	if (!audioDoc || !key || !episode.audio.bytes) return;
+	try {
+		const info = await probeMp3(rangeReader({ key, bucket: st.bucket, storage: st.cms.storage }), episode.audio.bytes);
+		if (!info) return;
+		const duration = Math.round(info.durationSeconds * 10) / 10;
+		episode.audio.duration = duration;
+		await st.cms.update(anon, 'audio', String(audioDoc.id), { duration }, system);
+	} catch (err) {
+		// A missing duration only costs a blank in the UI and the feed; never fail a page for it.
+		console.warn('[talehoard] could not read audio duration', key, err);
+	}
+}
+
+export interface EpisodeList {
+	episodes: EpisodeView[];
+	totalDocs: number;
+	page: number;
+	hasNextPage: boolean;
+}
+
+export async function listEpisodes(st: Stores, args: { limit?: number; page?: number } = {}): Promise<EpisodeList> {
+	const result = await st.cms.find(
+		anon,
+		'episodes',
+		{ sort: '-publishedAt', limit: args.limit ?? 20, page: args.page ?? 1 },
+		{ depth: 1 }
+	);
+	const now = Date.now();
+	const episodes: EpisodeView[] = [];
+	for (const doc of result.docs) {
+		const episode = toEpisode(doc);
+		// A published document with a future release date is not out yet.
+		if (episode.publishedAt && new Date(episode.publishedAt).getTime() > now) continue;
+		await ensureDuration(st, doc, episode);
+		episodes.push(episode);
+	}
+	return { episodes, totalDocs: result.totalDocs, page: result.page ?? 1, hasNextPage: Boolean(result.hasNextPage) };
+}
+
+export async function getEpisode(st: Stores, slug: string): Promise<EpisodeView | null> {
+	const result = await st.cms.find(anon, 'episodes', { where: { slug: { equals: slug } }, limit: 1 }, { depth: 1 });
+	const doc = result.docs[0];
+	if (!doc) return null;
+	const episode = toEpisode(doc);
+	if (episode.publishedAt && new Date(episode.publishedAt).getTime() > Date.now()) return null;
+	await ensureDuration(st, doc, episode);
+	return episode;
+}
+
+export function toPlayerEpisode(episode: EpisodeView, show: ShowView): PlayerEpisode | null {
+	if (!episode.audio) return null;
+	return {
+		slug: episode.slug,
+		title: episode.title,
+		showTitle: show.title,
+		audioUrl: episode.audio.path,
+		duration: episode.audio.duration,
+		coverUrl: episode.coverUrl ?? show.artworkUrl
+	};
+}

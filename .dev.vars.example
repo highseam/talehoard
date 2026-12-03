@@ -1,0 +1,4 @@
+# Copy to .dev.vars (gitignored) for wrangler preview / local Workers runtime.
+# Vite dev can use .env instead; both are read as CMS_SECRET.
+# Use a long random value in production (Pages project env var).
+CMS_SECRET=change-me-to-a-long-random-string

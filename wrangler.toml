@@ -1,0 +1,26 @@
+#:schema node_modules/wrangler/config-schema.json
+# Talehoard runs as a Cloudflare Worker with static assets (not Pages).
+name = "talehoard"
+main = ".svelte-kit/cloudflare/_worker.js"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat", "nodejs_als"]
+
+[assets]
+binding = "ASSETS"
+directory = ".svelte-kit/cloudflare"
+
+[observability]
+enabled = true
+
+# D1: episodes, people, show settings, users. highseam detects this binding
+# and needs no migrations. `vite dev` and `wrangler dev` simulate it locally.
+[[d1_databases]]
+binding = "DB"
+database_name = "talehoard"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+# R2: audio and images. Audio is streamed from here by /audio/<key> with
+# range support, so no public bucket or custom domain is required.
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "talehoard-media"

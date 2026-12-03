@@ -1,0 +1,41 @@
+{
+	"name": "talehoard",
+	"version": "0.0.1",
+	"private": true,
+	"description": "A self-hosted podcast site and feed on Cloudflare Workers, built on highseam. Admin, RSS, ranged audio streaming from R2, persistent player, chapters and transcripts.",
+	"type": "module",
+	"scripts": {
+		"dev": "vite dev",
+		"build": "vite build",
+		"preview": "wrangler dev",
+		"deploy": "pnpm build && wrangler deploy",
+		"prepare": "svelte-kit sync || echo ''",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+		"test": "vitest run",
+		"seed": "node scripts/seed.mjs"
+	},
+	"devDependencies": {
+		"@cloudflare/workers-types": "^5.20261201.1",
+		"@sveltejs/adapter-cloudflare": "^7.2.10",
+		"@sveltejs/kit": "^2.70.4",
+		"@sveltejs/vite-plugin-svelte": "^7.3.2",
+		"@tailwindcss/vite": "^4.3.5",
+		"svelte": "^5.60.0",
+		"svelte-check": "^4.7.9",
+		"tailwindcss": "^4.3.5",
+		"typescript": "^6.0.3",
+		"vite": "^8.4.1",
+		"vitest": "^5.1.2",
+		"wrangler": "^4.170.0"
+	},
+	"packageManager": "pnpm@10.0.0",
+	"pnpm": {
+		"onlyBuiltDependencies": [
+			"esbuild",
+			"workerd"
+		]
+	},
+	"dependencies": {
+		"highseam": "^1.8.1"
+	}
+}
