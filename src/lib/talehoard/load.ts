@@ -7,6 +7,7 @@ import type { CMS } from 'highseam/core/cms.js';
 import type { Doc } from 'highseam/core/types.js';
 import { rangeReader } from './audio';
 import { probeMp3 } from './mp3';
+import { parseHex, schemeName, themeName } from './themes';
 import { parseTime } from './time';
 import { parseTranscript } from './transcript';
 import type {
@@ -150,7 +151,10 @@ export async function getShow({ cms }: Stores): Promise<ShowView> {
 		copyright: text(doc.copyright),
 		artworkUrl: uploadUrl(doc.artwork),
 		links: links(doc.links),
-		trackingPrefixes: prefixes.map((row) => text(row?.prefix)).filter((p): p is string => p !== null)
+		trackingPrefixes: prefixes.map((row) => text(row?.prefix)).filter((p): p is string => p !== null),
+		theme: themeName(doc.theme),
+		scheme: schemeName(doc.colorScheme),
+		accent: parseHex(doc.accentColor)
 	};
 }
 

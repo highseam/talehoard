@@ -4,7 +4,8 @@
 	 * another site. It has its own audio element and does not share state with
 	 * the main site's player.
 	 */
-	import '$lib/talehoard/theme.css';
+	import '$lib/talehoard/themes/index.css';
+	import { accentStyle } from '$lib/talehoard/themes';
 	import { formatTime } from '$lib/talehoard/time';
 	import type { PageData } from './$types';
 
@@ -29,7 +30,7 @@
 	<link rel="canonical" href="{data.origin}/episodes/{data.episode.slug}" />
 </svelte:head>
 
-<div class="th-embed">
+<div class="th-embed" data-theme={data.theme} data-scheme={data.scheme} style={accentStyle(data.accent)}>
 	<audio
 		bind:this={audio}
 		src={data.episode.audio.path}
@@ -65,6 +66,7 @@
 					max={total || 1}
 					step="1"
 					value={current}
+					style:accent-color="var(--th-player-accent)"
 					aria-label="Position"
 					aria-valuetext="{formatTime(current)} of {formatTime(total)}"
 					onchange={(event) => audio && (audio.currentTime = Number(event.currentTarget.value))}
@@ -80,7 +82,6 @@
 		margin: 0;
 	}
 	.th-embed {
-		min-height: 0;
 		background: transparent;
 	}
 	.card {
@@ -90,13 +91,13 @@
 		padding: 14px;
 		background: var(--th-player-bg);
 		color: var(--th-player-ink);
-		border-radius: 12px;
+		border-radius: var(--th-radius);
 		min-height: 148px;
 	}
 	img {
 		width: 120px;
 		height: 120px;
-		border-radius: 8px;
+		border-radius: var(--th-radius-art);
 		object-fit: cover;
 		flex-shrink: 0;
 	}
@@ -106,12 +107,16 @@
 	}
 	.show {
 		margin: 0;
-		font-size: 0.75rem;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
+		font-size: 0.8125rem;
 		color: var(--th-player-muted);
 	}
 	h1 {
+		font-family: var(--th-font-display);
+		font-weight: var(--th-display-weight);
+		font-stretch: var(--th-display-stretch);
+		text-transform: var(--th-display-transform);
+		letter-spacing: var(--th-display-tracking);
+		line-height: 1.2;
 		font-size: 1.15rem;
 		margin: 4px 0 14px;
 		display: -webkit-box;
@@ -135,7 +140,7 @@
 	button {
 		width: 44px;
 		height: 44px;
-		border-radius: 999px;
+		border-radius: var(--th-radius-play);
 		border: 0;
 		background: var(--th-player-ink);
 		color: var(--th-player-bg);
@@ -158,7 +163,6 @@
 	input[type='range'] {
 		flex: 1;
 		min-width: 0;
-		accent-color: #f0a04b;
 	}
 	@media (max-width: 420px) {
 		img {

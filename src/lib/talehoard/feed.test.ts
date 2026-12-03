@@ -14,7 +14,10 @@ const show: ShowView = {
 	copyright: null,
 	artworkUrl: '/media/cover.png',
 	links: [],
-	trackingPrefixes: []
+	trackingPrefixes: [],
+	theme: 'signal',
+	scheme: 'auto',
+	accent: null
 };
 
 function episode(overrides: Partial<EpisodeView> = {}): EpisodeView {

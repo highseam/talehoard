@@ -44,3 +44,16 @@ export function formatVttTime(seconds: number): string {
 	const pad = (n: number, width = 2) => String(n).padStart(width, '0');
 	return `${pad(h)}:${pad(m)}:${pad(s)}.${pad(rest, 3)}`;
 }
+
+/** An ISO date as "19 Nov 2026" (short) or "19 November 2026" (long), in the show's language. */
+export function formatDate(iso: string | null | undefined, locale = 'en', month: 'short' | 'long' = 'short'): string {
+	if (!iso) return '';
+	const date = new Date(iso);
+	if (Number.isNaN(date.getTime())) return '';
+	try {
+		return new Intl.DateTimeFormat(locale, { day: 'numeric', month, year: 'numeric', timeZone: 'UTC' }).format(date);
+	} catch {
+		// An unrecognised language code in show settings should not break a page.
+		return new Intl.DateTimeFormat('en', { day: 'numeric', month, year: 'numeric', timeZone: 'UTC' }).format(date);
+	}
+}

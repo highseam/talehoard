@@ -1,4 +1,5 @@
 /** View models: what the feed and the pages work with, independent of the CMS documents. */
+import type { SchemeName, ThemeName } from './themes';
 import type { TranscriptSegment } from './transcript';
 
 export interface PersonView {
@@ -79,6 +80,10 @@ export interface ShowView {
 	links: ListenLink[];
 	/** Analytics prefixes applied to enclosure URLs in the feed, in order. */
 	trackingPrefixes: string[];
+	theme: ThemeName;
+	scheme: SchemeName;
+	/** The show's own accent as #rrggbb, or null to use the theme's. */
+	accent: string | null;
 }
 
 /** The subset the player needs; small enough to hand between pages. */

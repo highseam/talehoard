@@ -99,6 +99,7 @@
 					max={total || 1}
 					step="1"
 					value={shown}
+					style:--p="{total ? Math.min(100, (shown / total) * 100) : 0}%"
 					aria-label="Position"
 					aria-valuetext="{formatTime(shown)} of {formatTime(total)}"
 					oninput={(event) => {
@@ -133,7 +134,7 @@
 		z-index: 50;
 		background: var(--th-player-bg);
 		color: var(--th-player-ink);
-		border-top: 1px solid rgb(255 255 255 / 0.08);
+		border-top: 1px solid color-mix(in srgb, var(--th-player-ink) 14%, transparent);
 	}
 	.inner {
 		max-width: 1180px;
@@ -146,7 +147,7 @@
 		gap: 16px;
 	}
 	.cover {
-		border-radius: 6px;
+		border-radius: var(--th-radius-art);
 		display: block;
 		object-fit: cover;
 	}
@@ -188,7 +189,7 @@
 	.rate {
 		min-width: 44px;
 		height: 36px;
-		border-radius: 999px;
+		border-radius: var(--th-radius-play);
 		font-size: 0.8rem;
 		font-weight: 600;
 		font-variant-numeric: tabular-nums;
@@ -198,12 +199,12 @@
 	.rate:hover,
 	.close:hover {
 		color: var(--th-player-ink);
-		background: rgb(255 255 255 / 0.08);
+		background: color-mix(in srgb, var(--th-player-ink) 12%, transparent);
 	}
 	.toggle {
 		width: 44px;
 		height: 44px;
-		border-radius: 999px;
+		border-radius: var(--th-radius-play);
 		background: var(--th-player-ink);
 		color: var(--th-player-bg);
 		display: grid;
@@ -230,13 +231,47 @@
 	input[type='range'] {
 		flex: 1;
 		min-width: 0;
-		accent-color: #f0a04b;
 		height: 20px;
+		margin: 0;
+		appearance: none;
+		-webkit-appearance: none;
+		background: transparent;
+		cursor: pointer;
+		--track: linear-gradient(
+			to right,
+			var(--th-player-accent) var(--p, 0%),
+			color-mix(in srgb, var(--th-player-ink) 28%, transparent) var(--p, 0%)
+		);
+	}
+	input[type='range']::-webkit-slider-runnable-track {
+		height: 4px;
+		border-radius: 2px;
+		background: var(--track);
+	}
+	input[type='range']::-moz-range-track {
+		height: 4px;
+		border-radius: 2px;
+		background: var(--track);
+	}
+	input[type='range']::-webkit-slider-thumb {
+		-webkit-appearance: none;
+		width: 12px;
+		height: 12px;
+		margin-top: -4px;
+		border-radius: 50%;
+		background: var(--th-player-ink);
+	}
+	input[type='range']::-moz-range-thumb {
+		width: 12px;
+		height: 12px;
+		border: 0;
+		border-radius: 50%;
+		background: var(--th-player-ink);
 	}
 	.close {
 		width: 36px;
 		height: 36px;
-		border-radius: 999px;
+		border-radius: var(--th-radius-play);
 		display: grid;
 		place-items: center;
 		color: var(--th-player-muted);

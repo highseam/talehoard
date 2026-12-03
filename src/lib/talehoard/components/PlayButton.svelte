@@ -4,17 +4,25 @@
 
 	let {
 		episode,
-		size = 'md',
-		label
-	}: { episode: PlayerEpisode; size?: 'sm' | 'md' | 'lg'; label?: string } = $props();
+		label,
+		quiet = false
+	}: {
+		episode: PlayerEpisode;
+		/** Text beside the icon. Without it the button is icon-only. */
+		label?: string;
+		/** Outlined until it is playing: for lists, where a row of filled buttons would shout. */
+		quiet?: boolean;
+	} = $props();
 
 	const active = $derived(isCurrent(episode.slug) && player.playing);
 </script>
 
 <button
 	type="button"
-	class="play {size}"
-	class:with-label={Boolean(label)}
+	class="play"
+	class:quiet
+	class:active
+	class:labelled={Boolean(label)}
 	aria-label={active ? `Pause ${episode.title}` : `Play ${episode.title}`}
 	aria-pressed={active}
 	onclick={() => toggle(episode)}
@@ -36,48 +44,47 @@
 		justify-content: center;
 		gap: 10px;
 		flex-shrink: 0;
-		border: 0;
-		border-radius: 999px;
+		width: 44px;
+		height: 44px;
+		padding: 0;
+		border: 1px solid var(--th-accent);
+		border-radius: var(--th-radius-play);
 		background: var(--th-accent);
 		color: var(--th-on-accent);
-		font-weight: 600;
-		transition: transform 0.12s ease, filter 0.12s ease;
-	}
-	.play:hover {
-		filter: brightness(1.08);
-	}
-	.play:active {
-		transform: scale(0.96);
+		font-weight: 700;
 	}
 	.play svg {
+		width: 22px;
+		height: 22px;
 		fill: currentColor;
 	}
-	.sm {
+	.play:hover {
+		filter: brightness(0.92);
+	}
+	.labelled {
+		width: auto;
+		height: 52px;
+		padding: 0 24px 0 18px;
+		border-radius: var(--th-radius-play);
+	}
+	.quiet {
 		width: 40px;
 		height: 40px;
+		border-color: var(--th-line);
+		background: transparent;
+		color: var(--th-ink);
 	}
-	.sm svg {
-		width: 20px;
-		height: 20px;
+	.quiet:hover {
+		border-color: var(--th-ink);
+		filter: none;
 	}
-	.md {
-		width: 52px;
-		height: 52px;
+	.quiet svg {
+		width: 18px;
+		height: 18px;
 	}
-	.md svg {
-		width: 26px;
-		height: 26px;
-	}
-	.lg {
-		height: 56px;
-		min-width: 56px;
-	}
-	.lg svg {
-		width: 28px;
-		height: 28px;
-	}
-	.with-label {
-		width: auto;
-		padding: 0 26px 0 20px;
+	.quiet.active {
+		border-color: var(--th-accent);
+		background: var(--th-accent);
+		color: var(--th-on-accent);
 	}
 </style>

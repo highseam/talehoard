@@ -18,6 +18,7 @@ Built on [highseam](https://highseam.com), which supplies the admin, the databas
 - **Embeddable player** at `/embed/<slug>` for other sites, with copy-paste code on each episode page.
 - **Click-to-load embeds** for YouTube, Vimeo, Spotify and Apple Podcasts. Nothing loads from them until the visitor asks.
 - **Stats prefixes** (OP3, Podtrac and the like) applied to audio links in the feed.
+- **Themes** chosen in show settings, with light, dark or automatic colour scheme and an optional accent colour.
 
 ## Run it locally
 
@@ -73,7 +74,8 @@ src/lib/talehoard/      the framework: everything podcast-specific
   load.ts               CMS documents → view models
   player.svelte.ts      player state
   components/           player, play button, chapters, transcript, embed
-  theme.css             design tokens for the public site
+  themes/               base.css is the token contract; one small file per theme
+  themes.ts             theme list, accent colour handling
 src/routes/             thin routes that call into the above
   (site)/               public pages
   audio/, feed.xml/     audio and feed endpoints
@@ -84,7 +86,24 @@ demo/                   demo show content (no audio)
 scripts/seed.mjs        loads a demo show through the REST API
 ```
 
-To restyle a site, override the `--th-*` variables from `theme.css` in your own stylesheet.
+## Themes
+
+Pick a theme under **Show settings → Look** in the admin. The same tab sets light, dark or automatic colour scheme, and an optional accent colour (one hex value, usually from your artwork).
+
+| Theme | What it is |
+| --- | --- |
+| Signal | The default. One sans typeface, black on white, a single red accent on things that play. |
+| Plain | System fonts, black and white, no accent colour and no web font. The base the others extend. |
+| Longform | One serif throughout, larger text, for narrative and interview shows. |
+| Marquee | Large condensed uppercase titles. Set the colour scheme to Dark for the full effect. |
+
+Every component reads the `--th-*` custom properties defined in `src/lib/talehoard/themes/base.css` and nothing else, so a theme is a short block of overrides. To write your own:
+
+1. Copy `themes/signal.css` and rename the `[data-theme='…']` selector.
+2. Import the file in `themes/index.css`.
+3. Add the name to `THEMES` in `themes.ts` so it appears in show settings.
+
+Two rules the bundled themes follow, worth keeping: the accent is only ever a fill (buttons, progress, markers), never a text colour, so any colour a show picks stays readable; and fonts are self-hosted from npm, so a site makes no requests to a font service.
 
 ## Transcript format
 

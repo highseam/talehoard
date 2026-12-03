@@ -107,10 +107,10 @@
 		align-items: center;
 		gap: 10px;
 		padding: 12px 22px 12px 16px;
-		border-radius: 999px;
+		border-radius: var(--th-radius-play);
 		background: var(--th-accent);
 		color: var(--th-on-accent);
-		font-weight: 600;
+		font-weight: 700;
 	}
 	.cta svg {
 		width: 22px;

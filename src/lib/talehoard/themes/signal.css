@@ -1,0 +1,21 @@
+/*
+ * Signal, the default theme.
+ *
+ * Plain plus two decisions: one crisp sans for everything, and one colour,
+ * the red of an on-air lamp, which appears only on things that play.
+ *
+ * This is also the model for writing your own theme: import a font if you
+ * want one, then override tokens from base.css under your theme's name.
+ */
+@import '@fontsource-variable/instrument-sans/wght.css';
+
+[data-theme='signal'] {
+	--th-font-body: 'Instrument Sans Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--th-accent: light-dark(#d9100a, #ff4d42);
+	--th-on-accent: light-dark(#ffffff, #000000);
+	--th-player-accent: #ff4d42;
+	--th-display-weight: 700;
+	--th-display-tracking: -0.022em;
+	--th-radius-art: 6px;
+	--th-radius-button: 6px;
+}

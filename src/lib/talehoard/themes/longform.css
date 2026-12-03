@@ -1,0 +1,28 @@
+/*
+ * Longform: a reading theme for narrative and interview shows, where each
+ * episode page is closer to an article. One serif for everything, a larger
+ * text size and a longer measure.
+ */
+@import '@fontsource-variable/newsreader/wght.css';
+@import '@fontsource-variable/newsreader/wght-italic.css';
+
+[data-theme='longform'] {
+	--th-font-body: 'Newsreader Variable', 'Iowan Old Style', Georgia, serif;
+	--th-text: 1.1875rem;
+	--th-leading: 1.62;
+	--th-measure: 70ch;
+	--th-display-weight: 500;
+	--th-display-tracking: -0.015em;
+	--th-display-leading: 1.1;
+	--th-size-row: 1.3125rem;
+	--th-size-small: 0.9375rem;
+	--th-label-size: 1rem;
+	--th-label-weight: 600;
+	--th-accent: light-dark(#14357d, #a9c0ff);
+	--th-on-accent: light-dark(#ffffff, #000000);
+	--th-player-bg: light-dark(#0e1a36, #10151f);
+	--th-player-accent: #a9c0ff;
+	--th-radius: 2px;
+	--th-radius-art: 2px;
+	--th-radius-button: 2px;
+}

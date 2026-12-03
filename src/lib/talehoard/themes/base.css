@@ -1,0 +1,216 @@
+/*
+ * Talehoard base theme, "plain".
+ *
+ * This file is the whole contract between the components and a theme. Every
+ * component reads these custom properties and nothing else, so a theme is a
+ * block of overrides: see signal.css for the smallest useful example.
+ *
+ * Plain itself is deliberately bare: system fonts, black and white, no accent
+ * colour. It is meant to be extended, and it is usable as it stands.
+ *
+ * Light and dark come from light-dark(), switched by the data-scheme
+ * attribute the layout sets: "auto" follows the visitor's system.
+ */
+.th-site,
+.th-embed {
+	color-scheme: light dark;
+
+	/* Colour */
+	--th-bg: light-dark(#ffffff, #000000);
+	--th-ink: light-dark(#000000, #ffffff);
+	--th-muted: light-dark(#5e5e5e, #a6a6a6);
+	--th-line: light-dark(#d9d9d9, #363636);
+	--th-surface: light-dark(#f4f4f4, #161616);
+	/* The accent is only ever a fill (buttons, progress, markers), never text,
+	   so any colour a show picks stays legible. Plain has none: it uses ink. */
+	--th-accent: var(--th-ink);
+	--th-on-accent: var(--th-bg);
+	/* Background of the chapter or transcript line being played. */
+	--th-mark: color-mix(in srgb, var(--th-accent) 9%, var(--th-bg));
+
+	/* Player bar */
+	--th-player-bg: light-dark(#000000, #161616);
+	--th-player-ink: #ffffff;
+	--th-player-muted: #a6a6a6;
+	--th-player-accent: var(--th-player-ink);
+
+	/* Type */
+	--th-font-body: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+	--th-font-display: var(--th-font-body);
+	--th-text: 1.0625rem;
+	--th-leading: 1.55;
+	--th-display-weight: 700;
+	--th-display-leading: 1.08;
+	--th-display-tracking: -0.02em;
+	--th-display-stretch: normal;
+	--th-display-transform: none;
+	--th-size-hero: clamp(2.5rem, 1.4rem + 4.6vw, 4.5rem);
+	--th-size-title: clamp(2rem, 1.3rem + 2.9vw, 3.25rem);
+	--th-size-feature: clamp(1.5rem, 1.2rem + 1.3vw, 2.125rem);
+	--th-size-row: 1.1875rem;
+	--th-size-small: 0.875rem;
+	/* Section headings ("Episodes", "Transcript"): small and plain by default. */
+	--th-label-size: 0.9375rem;
+	--th-label-weight: 700;
+	--th-label-transform: none;
+	--th-label-tracking: 0;
+
+	/* Shape and layout */
+	--th-radius: 4px;
+	--th-radius-art: 4px;
+	--th-radius-button: 4px;
+	--th-radius-play: 999px;
+	--th-page: 62rem;
+	--th-measure: 66ch;
+	--th-gutter: 24px;
+	--th-player-height: 72px;
+
+	box-sizing: border-box;
+	background: var(--th-bg);
+	color: var(--th-ink);
+	font-family: var(--th-font-body);
+	font-size: var(--th-text);
+	line-height: var(--th-leading);
+	-webkit-text-size-adjust: 100%;
+}
+
+.th-site[data-scheme='light'],
+.th-embed[data-scheme='light'] {
+	color-scheme: light;
+}
+.th-site[data-scheme='dark'],
+.th-embed[data-scheme='dark'] {
+	color-scheme: dark;
+}
+
+.th-site {
+	min-height: 100vh;
+}
+
+.th-site *,
+.th-site *::before,
+.th-site *::after,
+.th-embed *,
+.th-embed *::before,
+.th-embed *::after {
+	box-sizing: border-box;
+}
+
+/* Display type: page titles and episode titles. */
+.th-display {
+	font-family: var(--th-font-display);
+	font-weight: var(--th-display-weight);
+	font-stretch: var(--th-display-stretch);
+	line-height: var(--th-display-leading);
+	letter-spacing: var(--th-display-tracking);
+	text-transform: var(--th-display-transform);
+	text-wrap: balance;
+	margin: 0;
+}
+
+/* Section headings. */
+.th-label {
+	font-family: var(--th-font-body);
+	font-size: var(--th-label-size);
+	font-weight: var(--th-label-weight);
+	text-transform: var(--th-label-transform);
+	letter-spacing: var(--th-label-tracking);
+	line-height: 1.3;
+	margin: 0 0 14px;
+}
+
+.th-muted {
+	color: var(--th-muted);
+}
+
+/* Figures that should line up: times, dates, episode numbers. */
+.th-num {
+	font-variant-numeric: tabular-nums;
+}
+
+.th-wrap {
+	max-width: var(--th-page);
+	margin: 0 auto;
+	padding: 0 var(--th-gutter);
+}
+
+.th-site p {
+	margin: 0 0 1em;
+}
+
+.th-site a {
+	color: inherit;
+	text-decoration-line: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.2em;
+	text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+}
+.th-site a:hover {
+	text-decoration-color: currentColor;
+}
+
+.th-site button,
+.th-embed button {
+	font: inherit;
+	color: inherit;
+	cursor: pointer;
+}
+
+.th-site :is(a, button, input, textarea, summary):focus-visible,
+.th-embed :is(a, button, input):focus-visible {
+	outline: 2px solid var(--th-ink);
+	outline-offset: 2px;
+}
+
+/* A plain bordered button: "Show full transcript", "Copy embed code". */
+.th-button {
+	display: inline-flex;
+	align-items: center;
+	min-height: 40px;
+	padding: 0 16px;
+	border: 1px solid var(--th-ink);
+	border-radius: var(--th-radius-button);
+	background: transparent;
+	font-size: var(--th-size-small);
+	font-weight: 600;
+}
+.th-button:hover {
+	background: var(--th-ink);
+	color: var(--th-bg);
+}
+
+/* Show notes, rendered by highseam's RichTextRenderer. */
+.th-prose {
+	max-width: var(--th-measure);
+}
+.th-prose :is(h2, h3) {
+	font-family: var(--th-font-display);
+	font-weight: var(--th-display-weight);
+	line-height: 1.2;
+	margin: 1.6em 0 0.5em;
+}
+.th-prose img {
+	max-width: 100%;
+	height: auto;
+	border-radius: var(--th-radius);
+}
+.th-prose blockquote {
+	margin: 1.2em 0;
+	padding-left: 1em;
+	border-left: 2px solid var(--th-ink);
+}
+
+@media (max-width: 640px) {
+	.th-site,
+	.th-embed {
+		--th-gutter: 18px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.th-site *,
+	.th-embed * {
+		transition: none !important;
+		scroll-behavior: auto !important;
+	}
+}

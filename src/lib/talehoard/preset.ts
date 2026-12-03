@@ -13,6 +13,7 @@ import type {
 	Field,
 	GlobalConfig
 } from 'highseam/core/types.js';
+import { DEFAULT_THEME, SCHEMES, THEMES } from './themes';
 
 export interface PodcastOptions {
 	/** Slug of the image upload collection used for artwork and photos. */
@@ -291,6 +292,31 @@ function showGlobal(media: string): GlobalConfig {
 				admin: { group: 'Directory listing', description: 'Published in the feed. Apple and Spotify use it to verify you own the show.' }
 			},
 			{ name: 'copyright', type: 'text', admin: { group: 'Directory listing' } },
+			{
+				name: 'theme',
+				type: 'select',
+				defaultValue: DEFAULT_THEME,
+				options: THEMES.map((t) => ({ label: t.label, value: t.value })),
+				admin: { group: 'Look' }
+			},
+			{
+				name: 'colorScheme',
+				label: 'Light or dark',
+				type: 'select',
+				defaultValue: 'auto',
+				options: SCHEMES.map((s) => ({ label: s.label, value: s.value })),
+				admin: { group: 'Look' }
+			},
+			{
+				name: 'accentColor',
+				label: 'Accent colour',
+				type: 'text',
+				admin: {
+					group: 'Look',
+					placeholder: '#d9100a',
+					description: 'Optional. One hex colour, usually taken from your artwork. Used for play buttons and progress. Leave empty for the theme\'s own.'
+				}
+			},
 			{ name: 'links', label: 'Subscribe links', type: 'array', fields: linkFields, admin: { group: 'Subscribe & stats' } },
 			{
 				name: 'trackingPrefixes',

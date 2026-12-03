@@ -9,6 +9,9 @@ export const load: PageServerLoad = async ({ locals, platform, params, url }) =>
 	return {
 		origin: url.origin,
 		showTitle: show.title,
+		theme: show.theme,
+		scheme: show.scheme,
+		accent: show.accent,
 		coverUrl: episode.coverUrl ?? show.artworkUrl,
 		episode: { slug: episode.slug, title: episode.title, audio: episode.audio }
 	};
