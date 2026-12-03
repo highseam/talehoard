@@ -3,64 +3,164 @@
 
 	let { data }: { data: PageData } = $props();
 
-	/** True on a pristine install: no non-user documents anywhere yet. */
-	const pristine = $derived(
-		data.collections.every((c) => c.auth || (data.counts[c.slug] ?? 0) === 0)
-	);
-	const firstContent = $derived(data.collections.find((c) => !c.auth && !c.upload));
-	const firstMedia = $derived(data.collections.find((c) => c.upload));
+	const remaining = $derived(data.steps.filter((step) => !step.done).length);
+	const others = $derived(data.collections.filter((c) => c.slug !== 'episodes'));
+
+	let copied = $state(false);
+	async function copyFeed() {
+		try {
+			await navigator.clipboard.writeText(data.feedUrl);
+			copied = true;
+			setTimeout(() => (copied = false), 2000);
+		} catch {
+			copied = false;
+		}
+	}
+
+	function when(iso: string | null): string {
+		if (!iso) return '';
+		return new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(
+			new Date(iso)
+		);
+	}
 </script>
 
-<div class="mb-8">
-	<h1 class="text-2xl font-semibold tracking-tight">Dashboard</h1>
-	<p class="mt-1 text-sm text-(--color-muted)">
-		Database adapter: <code class="rounded bg-(--color-elevate-2) px-1.5 py-0.5 text-xs">{data.dbName}</code>
-		— collections are generated from <code class="rounded bg-(--color-elevate-2) px-1.5 py-0.5 text-xs">src/cms.config.ts</code>
-	</p>
+<div class="mb-8 flex flex-wrap items-center justify-between gap-4">
+	<div class="flex items-center gap-4">
+		{#if data.show.artworkUrl}
+			<img src={data.show.artworkUrl} alt="" width="56" height="56" class="h-14 w-14 rounded-(--radius) object-cover" />
+		{/if}
+		<div>
+			<h1 class="text-2xl font-semibold tracking-tight">{data.show.title}</h1>
+			<p class="mt-0.5 text-sm text-(--color-muted)">
+				{data.episodes.inFeed}
+				{data.episodes.inFeed === 1 ? 'episode' : 'episodes'} in the feed{#if data.episodes.drafts > 0}, {data.episodes.drafts}
+					in draft{/if}
+			</p>
+		</div>
+	</div>
+	<div class="flex flex-wrap gap-2">
+		<a
+			href="/"
+			target="_blank"
+			rel="noopener"
+			class="rounded-(--radius) border border-(--color-border) px-3 py-2 text-sm font-medium hover:border-(--color-fg)"
+		>
+			View site
+		</a>
+		<a
+			href="/admin/episodes/create"
+			class="rounded-(--radius) bg-(--color-primary) px-3 py-2 text-sm font-semibold text-(--color-primary-fg) hover:opacity-90"
+		>
+			New episode
+		</a>
+	</div>
 </div>
 
-{#if pristine}
-	<div class="mb-6 rounded-xl border border-(--color-primary)/40 bg-(--color-elevate) p-5">
-		<h2 class="font-medium">First steps</h2>
-		<ol class="mt-2 space-y-1.5 text-sm text-(--color-muted)">
-			{#if firstContent}
-				<li>
-					1 · <a href="/admin/{firstContent.slug}/create" class="text-(--color-primary) hover:underline">Create your first {firstContent.labels.singular.toLowerCase()}</a>
-					— try the rich text editor: paste something, select a line, hit H2.
-				</li>
-			{/if}
-			{#if firstMedia}
-				<li>
-					2 · <a href="/admin/{firstMedia.slug}" class="text-(--color-primary) hover:underline">Drop an image into {firstMedia.labels.plural.toLowerCase()}</a>
-					— or upload straight from any image field.
-				</li>
-			{/if}
-			<li>
-				3 · Shape it in <code class="rounded bg-(--color-elevate-2) px-1 text-xs">src/cms.config.ts</code>
-				— every collection you add gets a database, APIs and this admin automatically.
-			</li>
-		</ol>
+<section class="mb-8 rounded-xl border border-(--color-border) bg-(--color-elevate) p-5" aria-labelledby="setup-title">
+	<div class="flex flex-wrap items-baseline justify-between gap-2">
+		<h2 id="setup-title" class="font-semibold">
+			{data.ready ? 'Ready for podcast apps' : 'Before you submit to podcast apps'}
+		</h2>
+		<p class="text-sm text-(--color-muted)">
+			{data.ready ? 'Everything directories ask for is in place.' : `${remaining} of ${data.steps.length} left`}
+		</p>
 	</div>
-{/if}
 
-<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-	{#each data.collections as col (col.slug)}
+	<ol class="mt-4 divide-y divide-(--color-border) border-y border-(--color-border)">
+		{#each data.steps as step (step.label)}
+			<li class="flex items-center gap-3 py-2.5 text-sm">
+				<span
+					class="grid h-5 w-5 shrink-0 place-items-center rounded-full border text-[11px] font-bold {step.done
+						? 'border-(--color-success) bg-(--color-success) text-white'
+						: 'border-(--color-border) text-transparent'}"
+					aria-hidden="true">✓</span
+				>
+				<span class="flex-1">
+					{#if step.done}
+						<span class="text-(--color-muted)">{step.label}</span>
+						<span class="sr-only">, done</span>
+					{:else}
+						<a href={step.href} class="font-medium underline decoration-(--color-border) underline-offset-4 hover:decoration-(--color-fg)">
+							{step.label}
+						</a>
+						<span class="ml-2 text-(--color-muted)">{step.hint}</span>
+					{/if}
+				</span>
+			</li>
+		{/each}
+	</ol>
+
+	<div class="mt-4 flex flex-wrap items-center gap-3">
+		<label for="feed-url" class="text-sm font-medium">Your feed</label>
+		<input
+			id="feed-url"
+			readonly
+			value={data.feedUrl}
+			onfocus={(event) => event.currentTarget.select()}
+			class="min-w-0 flex-1 rounded-(--radius) border border-(--color-border) bg-(--color-bg) px-3 py-2 font-mono text-xs"
+		/>
+		<button
+			type="button"
+			onclick={copyFeed}
+			class="rounded-(--radius) border border-(--color-border) px-3 py-2 text-sm font-medium hover:border-(--color-fg)"
+		>
+			{copied ? 'Copied' : 'Copy'}
+		</button>
+	</div>
+	<p class="mt-2 text-xs text-(--color-muted)">
+		{#if data.ready}
+			Paste this address into Apple Podcasts Connect and Spotify for Creators to list the show. You only do it once.
+		{:else}
+			This is the address you will give Apple Podcasts and Spotify once the steps above are done.
+		{/if}
+	</p>
+</section>
+
+<section class="mb-8" aria-labelledby="recent-title">
+	<div class="mb-3 flex items-baseline justify-between">
+		<h2 id="recent-title" class="font-semibold">Recently edited</h2>
+		<a href="/admin/episodes" class="text-sm text-(--color-muted) hover:text-(--color-fg)">All episodes</a>
+	</div>
+	{#if data.recent.length}
+		<ul class="divide-y divide-(--color-border) rounded-xl border border-(--color-border) bg-(--color-elevate)">
+			{#each data.recent as episode (episode.id)}
+				<li>
+					<a href="/admin/episodes/{episode.id}" class="flex items-center gap-3 px-4 py-3 text-sm hover:bg-(--color-elevate-2)">
+						<span class="min-w-0 flex-1 truncate font-medium">{episode.title}</span>
+						<span
+							class="shrink-0 rounded-full border px-2 py-0.5 text-xs {episode.status === 'Published'
+								? 'border-(--color-success) text-(--color-success)'
+								: 'border-(--color-border) text-(--color-muted)'}"
+						>
+							{episode.status}
+						</span>
+						<span class="hidden w-36 shrink-0 text-right text-xs text-(--color-muted) sm:block">{when(episode.updatedAt)}</span>
+					</a>
+				</li>
+			{/each}
+		</ul>
+	{:else}
+		<p class="rounded-xl border border-dashed border-(--color-border) p-6 text-sm text-(--color-muted)">
+			No episodes yet. <a href="/admin/episodes/create" class="font-medium text-(--color-fg) underline underline-offset-4">Create the first one</a>:
+			a title, an audio file and a sentence about it are enough to publish.
+		</p>
+	{/if}
+</section>
+
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+	{#each others as col (col.slug)}
 		<a
 			href="/admin/{col.slug}"
-			class="group rounded-xl border border-(--color-border) bg-(--color-elevate) p-5 transition-colors hover:border-(--color-primary)"
+			class="rounded-xl border border-(--color-border) bg-(--color-elevate) p-4 transition-colors hover:border-(--color-fg)"
 		>
 			<div class="flex items-baseline justify-between">
 				<h2 class="font-medium">{col.labels.plural}</h2>
-				<span class="text-2xl font-semibold text-(--color-primary)">
-					{data.counts[col.slug] >= 0 ? data.counts[col.slug] : '·'}
-				</span>
+				<span class="text-lg font-semibold tabular-nums">{data.counts[col.slug] >= 0 ? data.counts[col.slug] : ''}</span>
 			</div>
 			{#if col.description}
-				<p class="mt-2 text-xs text-(--color-muted)">{col.description}</p>
+				<p class="mt-1.5 text-xs text-(--color-muted)">{col.description}</p>
 			{/if}
-			<p class="mt-3 text-xs text-(--color-muted)">
-				{col.fields.length} fields{col.auth ? ' · auth-enabled' : ''}
-			</p>
 		</a>
 	{/each}
 </div>

@@ -45,6 +45,13 @@ function display(value: unknown): string | null {
 	return raw === null ? null : smartQuotes(raw);
 }
 
+/** A number, or a numeric string: an unsaved form sends numbers as text. */
+function numeric(value: unknown): number | null {
+	if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+	if (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))) return Number(value);
+	return null;
+}
+
 function asDoc(value: unknown): Doc | null {
 	return value && typeof value === 'object' && 'id' in value ? (value as Doc) : null;
 }
@@ -132,8 +139,8 @@ export function toEpisode(doc: Doc, mode: 'full' | 'list' = 'full'): EpisodeView
 		slug: text(doc.slug) ?? String(doc.id),
 		title: display(doc.title) ?? 'Untitled',
 		source: doc.source === 'external' ? 'external' : 'hosted',
-		number: typeof doc.number === 'number' ? doc.number : null,
-		season: typeof doc.season === 'number' ? doc.season : null,
+		number: numeric(doc.number),
+		season: numeric(doc.season),
 		episodeType: doc.episodeType === 'trailer' || doc.episodeType === 'bonus' ? doc.episodeType : 'full',
 		publishedAt: text(doc.publishedAt),
 		excerpt: display(doc.excerpt),
@@ -235,6 +242,19 @@ export async function getEpisode(st: Stores, slug: string): Promise<EpisodeView 
 	if (episode.publishedAt && new Date(episode.publishedAt).getTime() > Date.now()) return null;
 	await ensureDuration(st, doc, episode);
 	return episode;
+}
+
+/**
+ * The latest draft of an episode, for the admin's preview pane. Skips access
+ * rules, so only call it once a preview token has been verified. Returns the
+ * raw document too: the preview overlays unsaved edits on it.
+ */
+export async function previewEpisode(st: Stores, id: string): Promise<{ doc: Doc; episode: EpisodeView } | null> {
+	const doc = await st.cms.findByID(anon, 'episodes', id, { draft: true, overrideAccess: true, depth: 1 }).catch(() => null);
+	if (!doc) return null;
+	const episode = toEpisode(doc);
+	await ensureDuration(st, doc, episode);
+	return { doc, episode };
 }
 
 export function toPlayerEpisode(episode: EpisodeView, show: ShowView): PlayerEpisode | null {

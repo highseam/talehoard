@@ -13,7 +13,8 @@ import type {
 	Field,
 	GlobalConfig
 } from 'highseam/core/types.js';
-import { DEFAULT_THEME, SCHEMES, THEMES } from './themes';
+import { DEFAULT_THEME, parseHex, SCHEMES, THEMES } from './themes';
+import { parseTime } from './time';
 
 export interface PodcastOptions {
 	/** Slug of the image upload collection used for artwork and photos. */
@@ -97,9 +98,20 @@ export function slugify(input: string): string {
 		.slice(0, 96);
 }
 
+/** Validators return true or the message the editor sees beside the field. Empty values are left to `required`. */
+type Check = (value: unknown) => true | string;
+const empty = (value: unknown) => value === null || value === undefined || value === '';
+const isUrl: Check = (value) => empty(value) || /^https?:\/\/\S+$/i.test(String(value)) || 'Use a full web address starting with https://';
+const isSlug: Check = (value) =>
+	empty(value) || /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(String(value)) || 'Use lowercase letters, numbers and hyphens, like the-crowd';
+const isTime: Check = (value) => empty(value) || parseTime(String(value)) !== null || 'Use a time like 12:30 or 1:02:03';
+const isHex: Check = (value) => empty(value) || parseHex(value) !== null || 'Use a hex colour like #d9100a';
+const isLanguage: Check = (value) =>
+	empty(value) || /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(String(value)) || 'Use a language code like en or en-AU';
+
 const linkFields: Field[] = [
 	{ name: 'platform', type: 'select', required: true, options: PLATFORMS },
-	{ name: 'url', type: 'text', required: true, admin: { placeholder: 'https://' } }
+	{ name: 'url', type: 'text', required: true, validate: isUrl, admin: { placeholder: 'https://' } }
 ];
 
 function audioCollection(options: PodcastOptions): CollectionConfig {
@@ -109,7 +121,11 @@ function audioCollection(options: PodcastOptions): CollectionConfig {
 			mimeTypes: ['audio/'],
 			maxFileSize: options.maxAudioBytes ?? 95 * 1024 * 1024
 		},
-		admin: { useAsTitle: 'filename', defaultColumns: ['filename', 'duration', 'filesize'] },
+		admin: {
+			useAsTitle: 'filename',
+			defaultColumns: ['filename', 'duration', 'filesize'],
+			description: 'Episode audio files. Upload here, or straight from an episode.'
+		},
 		access: { read: () => true, create: isLoggedIn, update: isLoggedIn, delete: isLoggedIn },
 		fields: [
 			{
@@ -124,7 +140,7 @@ function audioCollection(options: PodcastOptions): CollectionConfig {
 function peopleCollection(media: string): CollectionConfig {
 	return {
 		slug: 'people',
-		admin: { useAsTitle: 'name', defaultColumns: ['name', 'role'] },
+		admin: { useAsTitle: 'name', defaultColumns: ['name', 'role'], description: 'Hosts and guests, credited on episodes and in the feed.' },
 		access: { read: () => true, create: isLoggedIn, update: isLoggedIn, delete: isLoggedIn },
 		hooks: {
 			beforeValidate: [
@@ -136,7 +152,7 @@ function peopleCollection(media: string): CollectionConfig {
 		},
 		fields: [
 			{ name: 'name', type: 'text', required: true },
-			{ name: 'slug', type: 'text', unique: true, admin: { description: 'Filled from the name when left empty' } },
+			{ name: 'slug', type: 'text', unique: true, validate: isSlug, admin: { description: 'Filled from the name when left empty' } },
 			{ name: 'role', type: 'text', admin: { placeholder: 'Host, producer, guest…' } },
 			{ name: 'bio', type: 'textarea' },
 			{ name: 'photo', type: 'upload', relationTo: media, admin: { position: 'sidebar' } }
@@ -151,7 +167,11 @@ function episodesCollection(media: string): CollectionConfig {
 		admin: {
 			useAsTitle: 'title',
 			defaultColumns: ['title', 'number', 'publishedAt', '_status'],
-			groupsAs: 'tabs'
+			groupsAs: 'tabs',
+			description: 'Drafts stay private until published. A future release date holds an episode back until then.',
+			filters: ['source', 'episodeType'],
+			// The preview pane beside the form: the real episode page, showing the draft.
+			preview: { url: (doc, token) => `/preview/episodes/${doc.id}?token=${encodeURIComponent(token)}` }
 		},
 		access: {
 			read: ({ req }) => (req.user ? true : { _status: { equals: 'published' } }),
@@ -173,7 +193,13 @@ function episodesCollection(media: string): CollectionConfig {
 		},
 		fields: [
 			{ name: 'title', type: 'text', required: true },
-			{ name: 'slug', type: 'text', unique: true, admin: { description: 'Filled from the title when left empty' } },
+			{
+				name: 'slug',
+				type: 'text',
+				unique: true,
+				validate: isSlug,
+				admin: { description: 'The end of the episode\'s web address. Filled from the title when left empty.' }
+			},
 			{
 				name: 'excerpt',
 				type: 'textarea',
@@ -214,9 +240,9 @@ function episodesCollection(media: string): CollectionConfig {
 				type: 'array',
 				admin: { group: 'Chapters & transcript' },
 				fields: [
-					{ name: 'start', type: 'text', required: true, admin: { placeholder: '12:30' } },
+					{ name: 'start', type: 'text', required: true, validate: isTime, admin: { placeholder: '12:30' } },
 					{ name: 'title', type: 'text', required: true },
-					{ name: 'url', type: 'text', admin: { placeholder: 'Optional link' } }
+					{ name: 'url', type: 'text', validate: isUrl, admin: { placeholder: 'Optional link' } }
 				]
 			},
 			{
@@ -282,7 +308,7 @@ function showGlobal(media: string): GlobalConfig {
 				type: 'text',
 				admin: { group: 'Directory listing', description: "Optional. Must be one of Apple's subcategories for the category above." }
 			},
-			{ name: 'language', type: 'text', defaultValue: 'en', admin: { group: 'Directory listing', description: 'Language code, like en or en-AU' } },
+			{ name: 'language', type: 'text', defaultValue: 'en', validate: isLanguage, admin: { group: 'Directory listing', description: 'Language code, like en or en-AU' } },
 			{ name: 'explicit', type: 'checkbox', admin: { group: 'Directory listing' } },
 			{ name: 'ownerName', label: 'Owner name', type: 'text', admin: { group: 'Directory listing' } },
 			{
@@ -311,6 +337,7 @@ function showGlobal(media: string): GlobalConfig {
 				name: 'accentColor',
 				label: 'Accent colour',
 				type: 'text',
+				validate: isHex,
 				admin: {
 					group: 'Look',
 					placeholder: '#d9100a',
@@ -326,7 +353,7 @@ function showGlobal(media: string): GlobalConfig {
 					group: 'Subscribe & stats',
 					description: 'Optional download analytics, such as https://op3.dev/e/. Applied to audio links in the feed, in this order.'
 				},
-				fields: [{ name: 'prefix', type: 'text', required: true, admin: { placeholder: 'https://op3.dev/e/' } }]
+				fields: [{ name: 'prefix', type: 'text', required: true, validate: isUrl, admin: { placeholder: 'https://op3.dev/e/' } }]
 			}
 		]
 	};

@@ -16,7 +16,11 @@ const users = defineCollection({
 const media = defineCollection({
 	slug: 'media',
 	upload: { mimeTypes: ['image/'], maxFileSize: 10 * 1024 * 1024 },
-	admin: { useAsTitle: 'filename', defaultColumns: ['filename', 'alt', 'mimeType'] },
+	admin: {
+		useAsTitle: 'filename',
+		defaultColumns: ['filename', 'alt', 'mimeType'],
+		description: 'Artwork, episode covers and photos.'
+	},
 	access: { read: () => true, create: isLoggedIn, update: isLoggedIn, delete: isLoggedIn },
 	fields: [
 		{ name: 'alt', type: 'text', admin: { description: 'Default alt text, inherited wherever this image is used' } },

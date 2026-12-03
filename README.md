@@ -8,7 +8,9 @@ Built on [highseam](https://highseam.com), which supplies the admin, the databas
 
 ## What works today
 
-- **Admin** at `/admin`: episodes with drafts and scheduled release, people, audio and image uploads, show settings.
+- **Admin** at `/admin`: episodes with drafts and scheduled release, people, audio and image uploads, show settings. The home screen is a checklist of what Apple Podcasts and Spotify need, with the feed address to copy.
+- **Live preview.** The episode form has a preview pane showing the real page. Text follows as you type; audio, artwork and people update on save.
+- **Plain-language validation** on times, web addresses, slugs, language codes and colours.
 - **Two kinds of episode.** Hosted episodes carry your own audio and appear in your feed. External ones are appearances on someone else's show: an embed and listen links, kept out of your feed.
 - **RSS feed** at `/feed.xml`, with the iTunes tags directories require and the Podcasting 2.0 tags for transcripts, chapters and people.
 - **Audio streaming** at `/audio/<key>`, straight from R2 with HTTP range support, so apps can seek and resume. No public bucket or custom domain needed.

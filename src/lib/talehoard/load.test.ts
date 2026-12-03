@@ -64,6 +64,12 @@ describe('toEpisode', () => {
 		expect(toEpisode(doc).hasTimedTranscript).toBe(true);
 	});
 
+	it('reads numbers an unsaved form sends as text', () => {
+		const typed = toEpisode({ ...doc, number: '12', season: '' } as unknown as Doc);
+		expect(typed.number).toBe(12);
+		expect(typed.season).toBeNull();
+	});
+
 	it('falls back safely on a bare document', () => {
 		const bare = toEpisode({ id: 'x' } as Doc);
 		expect(bare.title).toBe('Untitled');
