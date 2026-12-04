@@ -129,7 +129,7 @@ function audioCollection(options: PodcastOptions): CollectionConfig {
 		admin: {
 			useAsTitle: 'filename',
 			defaultColumns: ['filename', 'duration', 'filesize'],
-			description: 'Episode audio files. Upload here, or straight from an episode.'
+			description: 'Episode audio files. Upload here, at any size, or straight from an episode for smaller ones.'
 		},
 		access: { read: () => true, create: isLoggedIn, update: isLoggedIn, delete: isLoggedIn },
 		fields: [
@@ -232,7 +232,11 @@ function episodesCollection(media: string): CollectionConfig {
 				name: 'audio',
 				type: 'upload',
 				relationTo: 'audio',
-				admin: { group: 'Media', description: 'MP3 or M4A. Hosted episodes need this to appear in the feed.' }
+				admin: {
+					group: 'Media',
+					description:
+						'MP3 or M4A. Hosted episodes need this to appear in the feed. For a big file (over about 90 MB), upload it under Audio first, then choose it here.'
+				}
 			},
 			{
 				name: 'embed',

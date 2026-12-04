@@ -14,6 +14,7 @@ Built on [highseam](https://highseam.com), which supplies the admin, the databas
 - **Two kinds of episode.** Hosted episodes carry your own audio and appear in your feed. External ones are appearances on someone else's show: an embed and listen links, kept out of your feed.
 - **RSS feed** at `/feed.xml`, with the iTunes tags directories require and the Podcasting 2.0 tags for transcripts, chapters and people.
 - **Audio streaming** at `/audio/<key>`, straight from R2 with HTTP range support, so apps can seek and resume. No public bucket or custom domain needed.
+- **Audio of any practical size.** Under Audio, a file goes to storage in pieces, three at a time, so an episode is not limited by what one request can carry (the old ceiling was 95 MB; it is now 2 GB). An interrupted upload carries on from where it stopped, even after the page was closed: choose the same file again. When it is in, one button starts a draft episode around it.
 - **Durations read from the file.** The first time an episode is shown, a few kilobytes of the MP3 are read to get its exact length. Nothing to type in.
 - **Public site**: home page, episode pages with show notes, chapters and transcript. Clicking a chapter or a transcript line plays from that point.
 - **Persistent player** with skip, speed and scrubbing, plus lock-screen controls. It remembers where each episode was left and the chosen speed, shows when audio is buffering, and takes keyboard shortcuts: space or K to play and pause, J and L (or the arrow keys) to skip.
@@ -82,6 +83,10 @@ src/lib/talehoard/      the framework: everything podcast-specific
   ai/                   Draft from audio: MP3 pieces, the two AI suppliers,
                         transcript shaping, the suggestion prompt and its checks
   support.ts            support links: checks, default button text
+  upload.ts             large uploads: the rules both sides share (tested)
+  uploadClient.ts       ...the browser side: pieces, retries, resume
+  uploadServer.ts       ...the server side: R2 multipart, recording the file
+  editor.ts             the login-and-origin check for the admin's own endpoints
   stats.ts              download counting rules (pure functions, tested)
   statsStore.ts         the counts in D1
   statsTrack.ts         ties the audio route to the two above
@@ -187,7 +192,7 @@ A pasted WebVTT file works too. Lines with timestamps become clickable on the ep
 
 ## Not built yet
 
-- **Large uploads.** Audio currently uploads through highseam's standard path, which holds the file in memory. Fine for typical episodes; chunked upload for long or high-bitrate files is next.
+- **Large files from inside an episode.** The file picker on the episode form still uses the ordinary upload, which tops out around 95 MB. Bigger files go up under Audio first and are then chosen in the episode.
 - **Packaging.** This repo is the framework and its demo in one. The `talehoard` npm package, the `create-talehoard` scaffolder and the starter repo for the Deploy button come after this slice is agreed.
 - **First-run wizard** and setup checklist.
 - **Feed import** from an existing host.

@@ -1,14 +1,14 @@
 /**
  * Server-side glue for the "Draft from audio" page in the admin: who is
  * asking, which episode, where its audio is. Every route under
- * /admin/assist goes through `requireEditor` first.
+ * /admin/assist goes through `requireEditor` (in editor.ts) first.
  */
 import { error, type RequestEvent } from '@sveltejs/kit';
 import type { Doc } from 'highseam/core/types.js';
 import { rangeReader } from '../audio';
+import { requireEditor } from '../editor';
 import { storageKey } from '../load';
 import { id3v2Size, type RangeReader } from '../mp3';
-import { isSameSite } from '../stats';
 import { parseTime } from '../time';
 import { chunkBytesFor, chunkCount, type AudioFile } from './chunks';
 import type { AiEnv } from './providers';
@@ -37,16 +37,6 @@ export interface AssistEpisode {
 const asDoc = (value: unknown): Doc | null =>
 	value && typeof value === 'object' && 'id' in value ? (value as Doc) : null;
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
-
-/** Only someone logged in to the admin, and only from the admin's own pages. */
-export function requireEditor(event: RequestEvent): Doc {
-	const user = event.locals.user;
-	if (!user) error(401, 'Log in to the admin first.');
-	if (event.request.method !== 'GET' && !isSameSite(event.request.headers, event.url.origin)) {
-		error(403, 'This can only be done from the admin.');
-	}
-	return user;
-}
 
 /** The AI settings the Worker was started with. */
 export function aiEnv(event: RequestEvent): AiEnv | undefined {

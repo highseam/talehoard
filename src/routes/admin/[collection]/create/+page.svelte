@@ -2,7 +2,15 @@
 	import DocForm from 'highseam/admin/DocForm.svelte';
 	import type { ActionData, PageData } from './$types';
 
+	import AudioUpload from './AudioUpload.svelte';
+
 	let { data, form }: { data: PageData; form: ActionData } = $props();
+
+	// Audio goes up in pieces, straight to storage, so its size is not limited
+	// by what one request can carry. The ordinary form stays as the fallback
+	// for a server with no R2 bucket.
+	let plainForm = $state(false);
+	const pieces = $derived(data.collection.slug === 'audio' && !plainForm);
 </script>
 
 <div class="mb-6">
@@ -10,10 +18,13 @@
 		← {data.collection.labels.plural}
 	</a>
 	<h1 class="mt-1 text-2xl font-semibold tracking-tight">
-		Create {data.collection.labels.singular}
+		{pieces ? 'Upload audio' : `Create ${data.collection.labels.singular}`}
 	</h1>
 </div>
 
+{#if pieces}
+	<AudioUpload onUnavailable={() => (plainForm = true)} />
+{:else}
 <DocForm
 	collection={data.collection}
 	relOptions={data.relOptions}
@@ -25,3 +36,4 @@
 	draftAction={data.collection.drafts ? '?/draft' : undefined}
 	draftLabel="Create as draft"
 />
+{/if}

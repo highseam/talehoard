@@ -1,7 +1,7 @@
 import { error, json } from '@sveltejs/kit';
 import { APIError, ValidationError } from 'highseam/core/types.js';
 import type { RequestHandler } from './$types';
-import { requireEditor } from '$lib/talehoard/ai/assist';
+import { requireEditor } from '$lib/talehoard/editor';
 import { formatTime } from '$lib/talehoard/time';
 
 /**
