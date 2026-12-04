@@ -277,3 +277,7 @@ A pasted WebVTT file works too. Lines with timestamps become clickable on the ep
 - **M4A durations.** MP3 is read automatically; other formats show no duration yet.
 - **More from the AI step.** Speaker names, formats other than MP3, running without the page open, and show notes.
 - **More from the stats.** Listen-through (how far people get), downloads in an episode's first 7 and 30 days, export, and pulling a prefix service's numbers in beside the site's own.
+
+## Licence
+
+MIT. See [LICENSE](./LICENSE).
