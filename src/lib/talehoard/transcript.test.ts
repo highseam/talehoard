@@ -21,6 +21,47 @@ describe('time', () => {
 });
 
 describe('parseTranscript', () => {
+	it('takes a time on a line of its own as belonging to the words under it', () => {
+		const segments = parseTranscript('0:00\nAlex: Can I ask you something?\n\n[0:12]\nMaya: Define everyone I know.\nAnd then some.');
+		expect(segments).toEqual([
+			{ start: 0, speaker: 'Alex', text: 'Can I ask you something?' },
+			{ start: 12, speaker: 'Maya', text: 'Define everyone I know.' },
+			{ start: null, speaker: null, text: 'And then some.' }
+		]);
+	});
+
+	it('reads a name with no colon as the speaker when the whole transcript is written that way', () => {
+		// The shape pasted on the first real run: time above, "Name words" below.
+		const pasted = [
+			'0:00', 'Alex They\u2019ve named the Simpsons movie.', '', '0:02', 'Maya There\u2019s a Simpsons movie.', '',
+			'0:04', 'Alex There\u2019s a second Simpsons movie. Out next September.', '', '0:11', 'Maya That\u2019s the title.', '',
+			'0:12', 'Alex That\u2019s the whole title.', '', '0:18', 'Maya They\u2019ve also renewed the show.'
+		].join('\n');
+		const segments = parseTranscript(pasted);
+		expect(segments).toHaveLength(6);
+		expect(segments[0]).toEqual({ start: 0, speaker: 'Alex', text: 'They\u2019ve named the Simpsons movie.' });
+		expect(segments[3]).toEqual({ start: 11, speaker: 'Maya', text: 'That\u2019s the title.' });
+		expect(segments.map((s) => s.speaker)).toEqual(['Alex', 'Maya', 'Alex', 'Maya', 'Alex', 'Maya']);
+	});
+
+	it('uses the names of the people on the episode, so two lines are enough', () => {
+		const segments = parseTranscript('[0:00] Maya Okafor Define everyone I know.\n[0:05] Alex Fine.', { speakers: ['Maya Okafor', 'Alex Reyes'] });
+		expect(segments).toEqual([
+			{ start: 0, speaker: 'Maya Okafor', text: 'Define everyone I know.' },
+			{ start: 5, speaker: 'Alex', text: 'Fine.' }
+		]);
+	});
+
+	it('leaves ordinary sentences alone', () => {
+		const prose = ['I went to the shop.', 'The shop was shut.', 'I went home.', 'The cat was out.', 'I made tea.', 'The end.'].join('\n');
+		expect(parseTranscript(prose).every((s) => s.speaker === null)).toBe(true);
+		// Few lines and no names to go on: not enough to be sure.
+		expect(parseTranscript('Alex Hello there.\nMaya Hello.').every((s) => s.speaker === null)).toBe(true);
+		// A name that opens one line of somebody else's speech is not a label.
+		const mixed = parseTranscript('Alex said he would come.\nNobody believed it.\nWe waited anyway.', { speakers: ['Alex', 'Maya'] });
+		expect(mixed[0]).toEqual({ start: null, speaker: null, text: 'Alex said he would come.' });
+	});
+
 	it('reads timestamped speaker lines', () => {
 		const segments = parseTranscript('[0:00] Alex: Can I ask you something?\n[0:12] Maya: Define everyone I know.');
 		expect(segments).toEqual([

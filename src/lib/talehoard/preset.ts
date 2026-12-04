@@ -16,6 +16,7 @@ import type {
 } from 'highseam/core/types.js';
 import { DEFAULT_THEME, parseHex, SCHEMES, THEMES } from './themes';
 import { parseTime } from './time';
+import { chaptersFromText } from './chapters';
 
 export interface PodcastOptions {
 	/** Slug of the image upload collection used for artwork and photos. */
@@ -110,6 +111,11 @@ const isSupportLabel: Check = (value) =>
 const isSlug: Check = (value) =>
 	empty(value) || /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(String(value)) || 'Use lowercase letters, numbers and hyphens, like the-crowd';
 const isTime: Check = (value) => empty(value) || parseTime(String(value)) !== null || 'Use a time like 12:30 or 1:02:03';
+const isChapterList: Check = (value) => {
+	if (empty(value)) return true;
+	const { bad } = chaptersFromText(String(value));
+	return bad.length === 0 || `Line ${bad[0]} does not start with a time. Write each chapter like "12:30 The hemlock".`;
+};
 const isHex: Check = (value) => empty(value) || parseHex(value) !== null || 'Use a hex colour like #d9100a';
 const isLanguage: Check = (value) =>
 	empty(value) || /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(String(value)) || 'Use a language code like en or en-AU';
@@ -309,7 +315,19 @@ function episodesCollection(media: string): CollectionConfig {
 			{ name: 'listenLinks', label: 'Listen links', type: 'array', fields: linkFields, admin: { group: 'Media' } },
 
 			{
+				name: 'chaptersText',
+				label: 'Chapters, as a list',
+				type: 'textarea',
+				validate: isChapterList,
+				admin: {
+					group: 'Chapters & transcript',
+					placeholder: '0:00 Cold open\n12:30 The hemlock\n41:05 What the rooster was for',
+					description: 'The quick way: one chapter per line, the time and then the title. Used when no chapters are added one by one below.'
+				}
+			},
+			{
 				name: 'chapters',
+				label: 'Chapters, one by one',
 				type: 'array',
 				admin: { group: 'Chapters & transcript' },
 				fields: [
@@ -323,7 +341,7 @@ function episodesCollection(media: string): CollectionConfig {
 				type: 'textarea',
 				admin: {
 					group: 'Chapters & transcript',
-					description: 'One line per turn, like "[0:12] Maya: Define everyone I know." Timestamps and names are optional. A pasted WebVTT file works too.'
+					description: 'One line per turn, like "[0:12] Maya: Define everyone I know." Times and names are optional, and a time may sit on its own line above the words. A pasted WebVTT or SRT file works too.'
 				}
 			},
 
@@ -413,7 +431,7 @@ function showGlobal(media: string): GlobalConfig {
 				label: 'Lock the feed',
 				type: 'checkbox',
 				admin: {
-					group: 'Directory listing',
+					group: 'Moving and importing',
 					description:
 						'Asks other podcast hosts not to import this show from its feed (podcast:locked). It guards against someone copying the show into their own account. Turn it off before you move the show elsewhere.'
 				}
@@ -423,7 +441,7 @@ function showGlobal(media: string): GlobalConfig {
 				label: 'Tell apps the show has moved here',
 				type: 'checkbox',
 				admin: {
-					group: 'Directory listing',
+					group: 'Moving and importing',
 					description:
 						'For a show that used to live at another host. Adds this feed\'s address to the feed as its new home (itunes:new-feed-url), beside the redirect set at the old host. Apple asks for both to stay for at least four weeks.'
 				}
@@ -433,9 +451,9 @@ function showGlobal(media: string): GlobalConfig {
 				label: 'Show ID',
 				type: 'text',
 				admin: {
-					group: 'Directory listing',
+					group: 'Moving and importing',
 					readOnly: true,
-					description: 'The show\'s permanent ID across hosts (podcast:guid). Carried over by an import and repeated in the feed. Never changes.'
+					description: 'Nothing to type here: an import fills it in. The show\'s permanent ID across hosts (podcast:guid), repeated in the feed. Never changes.'
 				}
 			},
 			{
@@ -443,9 +461,9 @@ function showGlobal(media: string): GlobalConfig {
 				label: 'Imported from',
 				type: 'text',
 				admin: {
-					group: 'Directory listing',
+					group: 'Moving and importing',
 					readOnly: true,
-					description: 'The feed this show was last imported from. Import again from there to pick up new episodes.'
+					description: 'Nothing to type here: an import fills it in. The feed this show was last brought in from; import again from there to pick up new episodes.'
 				}
 			},
 			{

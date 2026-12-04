@@ -37,6 +37,24 @@ describe('toEpisode', () => {
 		expect(episode.topics).toEqual(['Boxing']);
 	});
 
+	it('uses the pasted chapter list only when no chapters were added one by one', () => {
+		const listed = '12:30 The hemlock\n0:00 Cold open';
+		expect(toEpisode({ ...doc, chaptersText: listed } as Doc).chapters.map((c) => c.title)).toEqual(['Ali', 'The argument\u2019s the point']);
+		expect(toEpisode({ ...doc, chapters: [], chaptersText: listed } as Doc).chapters).toEqual([
+			{ start: 0, title: 'Cold open', url: null },
+			{ start: 750, title: 'The hemlock', url: null }
+		]);
+	});
+
+	it('reads the episode\u2019s own people as speakers, and closes up doubled spaces in a title', () => {
+		const pasted = toEpisode({ ...doc, title: 'Early Ned  and Plato', transcript: '0:00\nMaya Define everyone I know.\n0:05\nMaya And then some.' } as Doc);
+		expect(pasted.title).toBe('Early Ned and Plato');
+		expect(pasted.transcript).toEqual([
+			{ start: 0, speaker: 'Maya', text: 'Define everyone I know.' },
+			{ start: 5, speaker: 'Maya', text: 'And then some.' }
+		]);
+	});
+
 	it('typesets what people read and leaves identifiers alone', () => {
 		const episode = toEpisode(doc);
 		expect(episode.title).toBe('Dad\u2019s favourite');

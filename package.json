@@ -62,10 +62,10 @@
 		],
 		"bindings": {
 			"DB": {
-				"description": "The site's database: episodes, people, show settings and users. Created empty; Talehoard sets up its own tables on first use."
+				"description": "The site's database: episodes, people, show settings and users. Created empty; Talehoard sets up its own tables on first use. Name it after your show: each show needs a database of its own."
 			},
 			"BUCKET": {
-				"description": "Where audio and images are stored. It stays private: files are served through the site."
+				"description": "Where audio and images are stored. It stays private: files are served through the site. Name it after your show too: each show needs a bucket of its own."
 			},
 			"AI": {
 				"description": "Optional. Used only by **Draft from audio** in the admin, for transcripts and suggested titles, when someone presses the button."

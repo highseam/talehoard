@@ -11,6 +11,7 @@ import { supportLinks } from './support';
 import { parseHex, schemeName, themeName } from './themes';
 import { parseTime } from './time';
 import { parseTranscript } from './transcript';
+import { chaptersFromText } from './chapters';
 import { smartQuotes } from './typeset';
 import type {
 	AudioView,
@@ -43,7 +44,8 @@ function text(value: unknown): string | null {
 /** Text people read: trimmed, with typographic quotes. Not for slugs, URLs or ids. */
 function display(value: unknown): string | null {
 	const raw = text(value);
-	return raw === null ? null : smartQuotes(raw);
+	// Runs of spaces are slips of the keyboard: one is meant. Line breaks are kept.
+	return raw === null ? null : smartQuotes(raw.replace(/[ \t]{2,}/g, ' '));
 }
 
 /** A number, or a numeric string: an unsaved form sends numbers as text. */
@@ -98,12 +100,14 @@ function people(value: unknown): PersonView[] {
 	return Array.isArray(value) ? value.map(person).filter((p): p is PersonView => p !== null) : [];
 }
 
-function chapters(value: unknown): ChapterView[] {
-	if (!Array.isArray(value)) return [];
-	return value
+/** Chapters added as rows, or, when there are none, the ones written as a list. */
+function chapters(value: unknown, listed?: unknown): ChapterView[] {
+	const rows = (Array.isArray(value) ? value : [])
 		.map((row) => ({ start: parseTime(row?.start), title: display(row?.title), url: text(row?.url) }))
 		.filter((c): c is ChapterView => c.start !== null && c.title !== null)
 		.sort((a, b) => a.start - b.start);
+	if (rows.length) return rows;
+	return chaptersFromText(text(listed)).chapters.map((c) => ({ start: c.start, title: display(c.title) ?? c.title, url: c.url }));
 }
 
 function embed(value: unknown): EmbedView | null {
@@ -159,9 +163,11 @@ const TIMED_LINE = /^\s*\[?\d{1,2}:\d{2}|-->/m;
  */
 export function toEpisode(doc: Doc, mode: 'full' | 'list' = 'full'): EpisodeView {
 	const rawTranscript = text(doc.transcript);
+	// The episode's own people, by name, so "Maya Define everyone I know." is read as Maya speaking.
+	const speakers = [...people(doc.hosts), ...people(doc.guests)].map((person) => person.name);
 	const transcript =
 		mode === 'full'
-			? parseTranscript(rawTranscript).map((segment) => ({ ...segment, text: smartQuotes(segment.text) }))
+			? parseTranscript(rawTranscript, { speakers }).map((segment) => ({ ...segment, text: smartQuotes(segment.text) }))
 			: [];
 	return {
 		id: String(doc.id),
@@ -182,7 +188,7 @@ export function toEpisode(doc: Doc, mode: 'full' | 'list' = 'full'): EpisodeView
 		hosts: people(doc.hosts),
 		guests: people(doc.guests),
 		topics: Array.isArray(doc.topics) ? doc.topics.filter((t): t is string => typeof t === 'string') : [],
-		chapters: chapters(doc.chapters),
+		chapters: chapters(doc.chapters, doc.chaptersText),
 		transcript,
 		hasTimedTranscript:
 			mode === 'full' ? transcript.some((s) => s.start !== null) : rawTranscript !== null && TIMED_LINE.test(rawTranscript),

@@ -73,6 +73,7 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 		counts,
 		show: { title: show.title, artworkUrl: show.artworkUrl },
 		feedUrl: `${url.origin}/feed.xml`,
+		hidden: show.hidden,
 		steps,
 		ready: steps.every((step) => step.done),
 		episodes: { live: live.episodes.length, inFeed, drafts: drafts.totalDocs },

@@ -115,6 +115,18 @@
 			This is the address you will give Apple Podcasts and Spotify once the steps above are done.
 		{/if}
 	</p>
+	{#if data.hidden}
+		<p class="mt-4 rounded-(--radius) border border-(--color-border) bg-(--color-bg) px-3 py-2 text-sm">
+			<strong class="font-medium">This site is being kept out of search.</strong>
+			Its pages and feed ask search engines and podcast directories not to list them. Turn that off in
+			<a class="underline" href="/admin/globals/show">Show settings</a> before you submit the feed.
+		</p>
+	{:else if !data.ready}
+		<p class="mt-2 text-xs text-(--color-muted)">
+			Not ready to be found yet? <a class="underline" href="/admin/globals/show">Show settings</a> has a switch, "Keep this site out of search", for
+			a site that is live while you set it up.
+		</p>
+	{/if}
 </section>
 
 <section class="mb-8" aria-labelledby="recent-title">

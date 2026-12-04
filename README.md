@@ -4,7 +4,7 @@ A self-hosted podcast site and feed that runs on Cloudflare Workers. One deploy 
 
 Built on [highseam](https://highseam.com), which supplies the admin, the database layer and the media library. Talehoard adds everything that is specific to podcasting.
 
-**Status: first working slice (0.0.1).** It runs locally in both `vite dev` and the Workers runtime. It has not been deployed to a Cloudflare account yet, and it is not packaged for npm yet. See "Not built yet" below.
+**Status: first working slice (0.0.1).** It runs locally in both `vite dev` and the Workers runtime. It has been deployed for real once, with the one-click button (4 Dec 2026), and taken by hand from an empty site to a published episode. It is not packaged for npm yet. See "Not built yet" below.
 
 ## What works today
 
@@ -71,7 +71,7 @@ Other commands:
 
 ## Deploy
 
-Not yet run against a real account; these are the intended steps.
+By hand, with wrangler. This path has not been run against a real account yet; the one-click button below has.
 
 ```sh
 pnpm exec wrangler d1 create talehoard          # paste the id it prints into wrangler.toml
@@ -85,7 +85,7 @@ Then open `/admin` on the new address and create the first user straight away: u
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/highseam/talehoard)
 
-The button reads `wrangler.toml`, creates the database and the bucket in your own Cloudflare account, and copies the repo into your GitHub. It asks for no secrets. When it finishes, open `/admin` on the new address and create the first user. The descriptions it shows beside each resource are in `package.json` under `cloudflare.bindings`. It has not been through a full run yet.
+The button reads `wrangler.toml`, creates the database and the bucket in your own Cloudflare account, and copies the repo into your GitHub. It asks for no secrets. When it finishes, open `/admin` on the new address and create the first user. Name the project, the database and the bucket after your show when the form asks: the suggested names say `talehoard`, and each show needs its own. The descriptions the form shows beside each resource are in `package.json` under `cloudflare.bindings`. On its first full run (4 Dec 2026) it took about a minute from pressing Deploy to a working admin.
 
 **The session secret looks after itself.** Logins are signed with a secret. Talehoard makes a random one the first time it is needed and keeps it in the site's own database, so a new install never runs on a value that is printed in a README or an example file. To manage it yourself, set `CMS_SECRET` (16 characters or more: `pnpm exec wrangler secret put CMS_SECRET`). A missing, short or well-known value is ignored in favour of the stored one. Changing the secret signs everyone out.
 
@@ -112,6 +112,7 @@ src/lib/talehoard/      the framework: everything podcast-specific
   upload.ts             large uploads: the rules both sides share (tested)
   uploadClient.ts       ...the browser side: pieces, retries, resume
   uploadServer.ts       ...the server side: R2 multipart, recording the file
+  chapters.ts           chapters pasted as a list of times and titles (tested)
   editor.ts             the login-and-origin check for the admin's own endpoints
   installSecret.ts      the session secret an install makes for itself (see Deploy)
   stats.ts              download counting rules (pure functions, tested)
@@ -265,7 +266,29 @@ Transcripts are plain text, one line per turn. Timestamps and speaker names are 
 [0:12] Maya: Define everyone I know.
 ```
 
-A pasted WebVTT file works too. Lines with timestamps become clickable on the episode page and are published as `/episodes/<slug>/transcript.vtt` for podcast apps.
+It is read forgivingly, because people paste what they have. A time may sit on a line of its own above the words, and a name with no colon after it is taken as the speaker when the whole transcript is written that way:
+
+```
+0:00
+Alex Can I ask you something?
+
+0:12
+Maya Define everyone I know.
+```
+
+A pasted WebVTT or SRT file works too. Lines with timestamps become clickable on the episode page and are published as `/episodes/<slug>/transcript.vtt` for podcast apps.
+
+## Chapters
+
+Add them one by one, or paste a list into "Chapters, as a list": one per line, the time and then the title. A web address at the end of a line becomes that chapter's link.
+
+```
+0:00 Cold open
+12:30 - The hemlock
+[41:05] What the rooster was for
+```
+
+The list is used when no chapters have been added one by one. Either way they appear on the episode page (click one to play from there) and in the feed as Podcasting 2.0 chapters.
 
 ## Not built yet
 
