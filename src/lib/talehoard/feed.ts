@@ -3,6 +3,7 @@
  * A pure function of its input, so it can be tested without a server.
  */
 import type { EpisodeView, ShowView } from './types';
+import { absolute } from './url';
 
 export interface FeedInput {
 	show: ShowView;
@@ -24,10 +25,6 @@ export function escapeXml(value: string): string {
 		.replace(/'/g, '&apos;')
 		// Characters XML 1.0 does not allow at all.
 		.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
-}
-
-function absolute(siteUrl: string, pathOrUrl: string): string {
-	return /^https?:\/\//i.test(pathOrUrl) ? pathOrUrl : `${siteUrl}${pathOrUrl.startsWith('/') ? '' : '/'}${pathOrUrl}`;
 }
 
 /**
@@ -69,7 +66,10 @@ function item(episode: EpisodeView, input: FeedInput): string {
 	const { show, siteUrl } = input;
 	const audio = episode.audio!;
 	const link = `${siteUrl}/episodes/${episode.slug}`;
-	const enclosure = applyPrefixes(absolute(siteUrl, audio.path), show.trackingPrefixes);
+	// Audio at another host goes out exactly as it came in. Its address often
+	// carries that host's own stats prefixes already, and adding ours on top
+	// would count listeners who never touch this site's files.
+	const enclosure = audio.remote ? audio.path : applyPrefixes(absolute(siteUrl, audio.path), show.trackingPrefixes);
 	const cover = episode.coverUrl ?? show.artworkUrl;
 	let xml = '\t\t<item>\n';
 	xml += tag('title', episode.title, '\t\t\t');
@@ -134,7 +134,11 @@ export function buildFeed(input: FeedInput): string {
 			? `\t\t<itunes:category text="${escapeXml(main)}">\n\t\t\t<itunes:category text="${escapeXml(sub)}"/>\n\t\t</itunes:category>\n`
 			: `\t\t<itunes:category text="${escapeXml(main)}"/>\n`;
 	}
-	xml += '\t\t<podcast:locked>no</podcast:locked>\n';
+	// Whether other hosts may import this feed. The owner's address lets a host
+	// that honours the lock check who is asking for a move.
+	const owner = show.ownerEmail ? ` owner="${escapeXml(show.ownerEmail)}"` : '';
+	xml += `\t\t<podcast:locked${owner}>${show.locked ? 'yes' : 'no'}</podcast:locked>\n`;
+	if (show.podcastGuid) xml += tag('podcast:guid', show.podcastGuid);
 	// Podcasting 2.0 funding links. Apps that know the tag show a support button.
 	for (const link of show.support) {
 		xml += `\t\t<podcast:funding url="${escapeXml(link.url)}">${escapeXml(link.label)}</podcast:funding>\n`;

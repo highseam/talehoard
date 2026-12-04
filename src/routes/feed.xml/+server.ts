@@ -1,14 +1,15 @@
 import type { RequestHandler } from './$types';
 import { buildFeed } from '$lib/talehoard/feed';
-import { getShow, listEpisodes, stores } from '$lib/talehoard/load';
+import { getShow, listFeedEpisodes, stores } from '$lib/talehoard/load';
 
 /** GET /feed.xml — the podcast RSS feed. Submit this URL to Apple Podcasts, Spotify and the rest. */
 export const GET: RequestHandler = async ({ locals, platform, url }) => {
 	const st = stores(locals, platform);
-	const [show, list] = await Promise.all([getShow(st), listEpisodes(st, { limit: 500 })]);
+	// All of them: a podcast app only knows the episodes the feed lists.
+	const [show, episodes] = await Promise.all([getShow(st), listFeedEpisodes(st)]);
 	const xml = buildFeed({
 		show,
-		episodes: list.episodes,
+		episodes,
 		siteUrl: url.origin,
 		feedUrl: `${url.origin}/feed.xml`
 	});

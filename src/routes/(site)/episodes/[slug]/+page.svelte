@@ -1,5 +1,6 @@
 <script lang="ts">
 	import EpisodeDetail from '$lib/talehoard/components/EpisodeDetail.svelte';
+	import { absolute } from '$lib/talehoard/url';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -10,7 +11,7 @@
 	const title = $derived(episode.seoTitle ?? `${episode.title} | ${show.title}`);
 	const description = $derived(episode.seoDescription ?? episode.excerpt ?? show.description);
 	const cover = $derived(episode.coverUrl ?? show.artworkUrl);
-	const image = $derived(cover ? `${data.origin}${cover}` : null);
+	const image = $derived(cover ? absolute(data.origin, cover) : null);
 	const jsonLd = $derived(
 		JSON.stringify({
 			'@context': 'https://schema.org',
@@ -26,7 +27,7 @@
 						...(episode.audio.duration ? { timeRequired: `PT${Math.round(episode.audio.duration)}S` } : {}),
 						associatedMedia: {
 							'@type': 'MediaObject',
-							contentUrl: `${data.origin}${episode.audio.path}`,
+							contentUrl: absolute(data.origin, episode.audio.path),
 							encodingFormat: episode.audio.mimeType
 						}
 					}

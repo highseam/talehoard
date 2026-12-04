@@ -28,7 +28,7 @@
 <div data-hs-theme={data.theme} class="min-h-screen bg-(--color-bg) text-(--color-fg)">
 <Toasts />
 {#snippet links()}
-				{#each [{ href: '/admin', label: 'Overview', active: page.url.pathname === '/admin' }, { href: '/admin/stats', label: 'Downloads', active: isActive('stats') }] as link (link.href)}
+				{#each [{ href: '/admin', label: 'Overview', active: page.url.pathname === '/admin' }, { href: '/admin/stats', label: 'Downloads', active: isActive('stats') }, { href: '/admin/import', label: 'Import', active: isActive('import') }] as link (link.href)}
 					<a
 						href={link.href}
 						aria-current={link.active ? 'page' : undefined}

@@ -195,7 +195,12 @@
 				{/if}
 			</div>
 
-			{#if !audio}
+			{#if !audio && episode.remoteAudio}
+				<p class="mt-2 text-sm text-(--color-muted)">
+					This episode's audio is still at another host, and only files stored here can be transcribed for now. A
+					transcript pasted below still works for the next step.
+				</p>
+			{:else if !audio}
 				<p class="mt-2 text-sm text-(--color-muted)">
 					This episode has no audio file of its own, so there is nothing to transcribe. A transcript pasted below
 					still works for the next step.

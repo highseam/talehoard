@@ -12,7 +12,9 @@ Built on [highseam](https://highseam.com), which supplies the admin, the databas
 - **Live preview.** The episode form has a preview pane showing the real page. Text follows as you type; audio, artwork and people update on save.
 - **Plain-language validation** on times, web addresses, slugs, language codes and colours.
 - **Two kinds of episode.** Hosted episodes carry your own audio and appear in your feed. External ones are appearances on someone else's show: an embed and listen links, kept out of your feed.
-- **RSS feed** at `/feed.xml`, with the iTunes tags directories require and the Podcasting 2.0 tags for transcripts, chapters and people.
+- **Import from a feed.** Give `/admin/import` the RSS address of a show at another host and it brings across the show's details and every episode, with notes, release dates, chapters, credits and (where the feed links them) transcripts. Audio stays at the old host until you move it, so the site works the moment the import ends. See [Import a show](#import-a-show).
+- **RSS feed** at `/feed.xml`, with the iTunes tags directories require and the Podcasting 2.0 tags for transcripts, chapters, people, funding, the show's permanent ID and the feed lock. It lists every published episode, however many there are.
+- **An archive.** The home page shows the newest fifty episodes; older ones are on numbered pages behind it.
 - **Audio streaming** at `/audio/<key>`, straight from R2 with HTTP range support, so apps can seek and resume. No public bucket or custom domain needed.
 - **Audio of any practical size.** Under Audio, a file goes to storage in pieces, three at a time, so an episode is not limited by what one request can carry (the old ceiling was 95 MB; it is now 2 GB). An interrupted upload carries on from where it stopped, even after the page was closed: choose the same file again. When it is in, one button starts a draft episode around it.
 - **Durations read from the file.** The first time an episode is shown, a few kilobytes of the MP3 are read to get its exact length. Nothing to type in.
@@ -82,6 +84,9 @@ src/lib/talehoard/      the framework: everything podcast-specific
   mp3.ts                duration from the file header
   ai/                   Draft from audio: MP3 pieces, the two AI suppliers,
                         transcript shaping, the suggestion prompt and its checks
+  import/               feed import: a forgiving XML reader, RSS → plain data,
+                        show notes HTML → rich text, the mapping to episode
+                        fields (all pure, tested), and the server side that saves
   support.ts            support links: checks, default button text
   upload.ts             large uploads: the rules both sides share (tested)
   uploadClient.ts       ...the browser side: pieces, retries, resume
@@ -160,6 +165,35 @@ Limits worth knowing:
 - Country comes from Cloudflare, so it is blank or a placeholder in local development.
 - Audio is sent with `Cache-Control: private`. Apps and browsers still cache it, but Cloudflare's edge cache does not, because a cached copy would be served without the request ever reaching the counter. Every audio request therefore reads from R2.
 
+## Import a show
+
+`/admin/import` reads a podcast RSS feed, by address or from a file saved from the old host, and shows what it found before anything is saved. Then it brings the episodes across ten at a time, with a progress bar and a Stop button.
+
+What comes across:
+
+- **Show settings**: title, description, author, owner, language, category, copyright, support links (from `podcast:funding`) and artwork, which is copied into this site's media. Optional: on by default only for a show that is still untouched.
+- **Every episode**: title, show notes, release date, running time, episode and season numbers, type, explicit flag, cover, keywords as topics.
+- **Chapters**, from the feed's own chapter tags, from a linked chapters file, or (optional) from timestamps written into the show notes, a habit of many shows.
+- **Transcripts**, where the feed links a WebVTT, SRT or plain-text file. Subtitle cues are gathered into paragraphs.
+- **Hosts and guests** named with `podcast:person`, as people.
+
+What it is careful about:
+
+- **Three things are kept exactly**: each episode's GUID, its release date and its audio address. Podcast apps go by them, so a later move looks like the same episodes, not new ones. The show's `podcast:guid` is kept and repeated in the feed too.
+- **Audio is not moved.** An imported episode plays from where its file already is, with whatever stats prefixes its address already carries. The old host goes on serving and counting it; the Downloads page here counts only files stored here. Upload a file to an episode and it takes over from the address.
+- **Nothing is redirected and no directory is told anything.** Apps keep following the old feed until you redirect it yourself.
+- **Running it again is safe.** An episode whose GUID is already here is left exactly as it is, so a second run adds only what is new and never undoes an edit. Show settings remember the feed, so the address is filled in next time.
+- **A locked feed is not imported.** `<podcast:locked>yes</podcast:locked>` is a show's owner asking other platforms not to copy it. Unlock it at the old host first. Talehoard's own feed has the same lock, under Show settings.
+- **Show notes are cleaned**, not copied as they are: paragraphs, headings, lists, quotes, links and bold or italic survive; images, tables, styles and scripts do not. Links that only worked on the old site (`#t=1:11`, `/sponsors`) become plain text.
+
+Limits worth knowing:
+
+- Moving the audio itself into R2, and pointing the old feed at the new one, are not built. Until they are, this is a website and a second feed for a show hosted elsewhere, or the first half of a move.
+- Only the show's own artwork is copied. Episode covers stay at their old addresses.
+- "Draft from audio" works on files stored here, so not yet on imported episodes.
+- Roles other than host and guest are not credited. JSON and HTML transcripts are not read.
+- A feed's stated file size is passed on as given, and some hosts state none; the feed here then says `length="0"`, as theirs did.
+
 ## Themes
 
 Pick a theme under **Show settings → Look** in the admin. The same tab sets light, dark or automatic colour scheme, and an optional accent colour (one hex value, usually from your artwork).
@@ -195,7 +229,7 @@ A pasted WebVTT file works too. Lines with timestamps become clickable on the ep
 - **Large files from inside an episode.** The file picker on the episode form still uses the ordinary upload, which tops out around 95 MB. Bigger files go up under Audio first and are then chosen in the episode.
 - **Packaging.** This repo is the framework and its demo in one. The `talehoard` npm package, the `create-talehoard` scaffolder and the starter repo for the Deploy button come after this slice is agreed.
 - **First-run wizard** and setup checklist.
-- **Feed import** from an existing host.
+- **Finishing a move.** Import brings a show's words and points at its audio. Copying the audio (and episode covers) into R2, and the redirect from the old feed, are next.
 - **Sitemap**, people and topic pages.
 - **M4A durations.** MP3 is read automatically; other formats show no duration yet.
 - **More from the AI step.** Speaker names, formats other than MP3, running without the page open, and show notes.

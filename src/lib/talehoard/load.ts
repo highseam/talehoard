@@ -109,15 +109,34 @@ function embed(value: unknown): EmbedView | null {
 	return { provider, embedId, title: text(raw.title), thumbUrl: text(raw.thumbUrl) };
 }
 
-function audio(value: unknown): AudioView | null {
-	const doc = asDoc(value);
+/** A full web address typed or imported into a text field. */
+function remoteUrl(value: unknown): string | null {
+	const raw = text(value);
+	return raw && /^https?:\/\/\S+$/i.test(raw) ? raw : null;
+}
+
+/** An episode's audio: the uploaded file when there is one, else the address at another host. */
+function audio(episode: Doc): AudioView | null {
+	const doc = asDoc(episode.audio);
 	const key = storageKey(doc);
-	if (!doc || !key) return null;
+	if (doc && key) {
+		return {
+			path: `/audio/${key}`,
+			remote: false,
+			bytes: Number(doc.filesize) || 0,
+			mimeType: text(doc.mimeType) ?? 'audio/mpeg',
+			duration: typeof doc.duration === 'number' && doc.duration > 0 ? doc.duration : null
+		};
+	}
+	const address = remoteUrl(episode.audioUrl);
+	if (!address) return null;
+	const duration = numeric(episode.audioDuration);
 	return {
-		path: `/audio/${key}`,
-		bytes: Number(doc.filesize) || 0,
-		mimeType: text(doc.mimeType) ?? 'audio/mpeg',
-		duration: typeof doc.duration === 'number' && doc.duration > 0 ? doc.duration : null
+		path: address,
+		remote: true,
+		bytes: Math.max(0, Math.round(numeric(episode.audioBytes) ?? 0)),
+		mimeType: text(episode.audioType) ?? 'audio/mpeg',
+		duration: duration !== null && duration > 0 ? duration : null
 	};
 }
 
@@ -147,8 +166,8 @@ export function toEpisode(doc: Doc, mode: 'full' | 'list' = 'full'): EpisodeView
 		excerpt: display(doc.excerpt),
 		explicit: doc.explicit === true,
 		guid: text(doc.guid) ?? String(doc.id),
-		audio: audio(doc.audio),
-		coverUrl: uploadUrl(doc.cover),
+		audio: audio(doc),
+		coverUrl: uploadUrl(doc.cover) ?? remoteUrl(doc.coverUrl),
 		embed: embed(doc.embed),
 		listenLinks: links(doc.listenLinks),
 		hosts: people(doc.hosts),
@@ -179,7 +198,9 @@ export async function getShow({ cms }: Stores): Promise<ShowView> {
 		category: category ? (subcategory ? `${category} > ${subcategory}` : category) : null,
 		explicit: doc.explicit === true,
 		copyright: text(doc.copyright),
-		artworkUrl: uploadUrl(doc.artwork),
+		artworkUrl: uploadUrl(doc.artwork) ?? remoteUrl(doc.artworkUrl),
+		podcastGuid: text(doc.podcastGuid),
+		locked: doc.locked === true,
 		links: links(doc.links),
 		support: supportLinks(doc.support),
 		trackingPrefixes: prefixes.map((row) => text(row?.prefix)).filter((p): p is string => p !== null),
@@ -194,7 +215,8 @@ export async function getShow({ cms }: Stores): Promise<ShowView> {
  * few kilobytes of the file, and save it on the audio document.
  */
 async function ensureDuration(st: Stores, episodeDoc: Doc, episode: EpisodeView): Promise<void> {
-	if (!episode.audio || episode.audio.duration !== null) return;
+	// A remote file's length comes from the feed it was imported from, or not at all.
+	if (!episode.audio || episode.audio.remote || episode.audio.duration !== null) return;
 	const audioDoc = asDoc(episodeDoc.audio);
 	const key = storageKey(audioDoc);
 	if (!audioDoc || !key || !episode.audio.bytes) return;
@@ -209,6 +231,30 @@ async function ensureDuration(st: Stores, episodeDoc: Doc, episode: EpisodeView)
 		// A missing duration only costs a blank in the UI and the feed; never fail a page for it.
 		console.warn('[talehoard] could not read audio duration', key, err);
 	}
+}
+
+/** highseam returns 100 documents a request at most. */
+const PAGE_MAX = 100;
+
+/**
+ * Every document a query matches, fetched a page at a time, up to `max`.
+ * For the few places that really need the lot (the feed, the stats page).
+ */
+export async function findAll(
+	cms: CMS,
+	req: { user: Doc | null },
+	slug: string,
+	args: { where?: Record<string, Record<string, unknown>>; sort?: string } = {},
+	options: { depth?: number; max?: number } = {}
+): Promise<Doc[]> {
+	const max = options.max ?? 3000;
+	const docs: Doc[] = [];
+	for (let page = 1; docs.length < max; page++) {
+		const result = await cms.find(req, slug, { ...args, limit: PAGE_MAX, page }, { depth: options.depth ?? 0 });
+		docs.push(...result.docs);
+		if (!result.hasNextPage || !result.docs.length) break;
+	}
+	return docs.slice(0, max);
 }
 
 export interface EpisodeList {
@@ -235,6 +281,26 @@ export async function listEpisodes(st: Stores, args: { limit?: number; page?: nu
 		episodes.push(episode);
 	}
 	return { episodes, totalDocs: result.totalDocs, page: result.page ?? 1, hasNextPage: Boolean(result.hasNextPage) };
+}
+
+/**
+ * The most episodes a feed carries. A weekly show takes fifty years to get
+ * here; the ceiling is there so one request cannot grow without end.
+ */
+export const FEED_MAX = 3000;
+
+/** Every episode that is out, newest first, for the feed. */
+export async function listFeedEpisodes(st: Stores): Promise<EpisodeView[]> {
+	const docs = await findAll(st.cms, anon, 'episodes', { sort: '-publishedAt' }, { depth: 1, max: FEED_MAX });
+	const now = Date.now();
+	const episodes: EpisodeView[] = [];
+	for (const doc of docs) {
+		const episode = toEpisode(doc, 'list');
+		if (episode.publishedAt && new Date(episode.publishedAt).getTime() > now) continue;
+		await ensureDuration(st, doc, episode);
+		episodes.push(episode);
+	}
+	return episodes;
 }
 
 export async function getEpisode(st: Stores, slug: string): Promise<EpisodeView | null> {

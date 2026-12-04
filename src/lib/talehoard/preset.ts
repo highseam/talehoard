@@ -235,9 +235,30 @@ function episodesCollection(media: string): CollectionConfig {
 				admin: {
 					group: 'Media',
 					description:
-						'MP3 or M4A. Hosted episodes need this to appear in the feed. For a big file (over about 90 MB), upload it under Audio first, then choose it here.'
+						'MP3 or M4A. Hosted episodes need this, or an audio address below, to appear in the feed. For a big file (over about 90 MB), upload it under Audio first, then choose it here.'
 				}
 			},
+			{
+				name: 'audioUrl',
+				label: 'Audio address',
+				type: 'text',
+				validate: isUrl,
+				admin: {
+					group: 'Media',
+					placeholder: 'https://',
+					description:
+						'For audio kept at another host, as on an imported episode. Used when no file is chosen above. Plays of it are counted by that host, not here.'
+				}
+			},
+			{
+				name: 'audioDuration',
+				label: 'Length of that audio',
+				type: 'number',
+				admin: { group: 'Media', description: 'In seconds. Only needed with an audio address.' }
+			},
+			// Stated by the feed an episode was imported from; the feed here repeats them.
+			{ name: 'audioBytes', type: 'number', admin: { hidden: true } },
+			{ name: 'audioType', type: 'text', admin: { hidden: true } },
 			{
 				name: 'embed',
 				type: 'embed',
@@ -247,6 +268,13 @@ function episodesCollection(media: string): CollectionConfig {
 				}
 			},
 			{ name: 'cover', type: 'upload', relationTo: media, admin: { group: 'Media', description: 'Falls back to the show artwork' } },
+			{
+				name: 'coverUrl',
+				label: 'Cover address',
+				type: 'text',
+				validate: isUrl,
+				admin: { group: 'Media', placeholder: 'https://', description: 'A cover kept at another host. Used when no cover is chosen above.' }
+			},
 			{ name: 'listenLinks', label: 'Listen links', type: 'array', fields: linkFields, admin: { group: 'Media' } },
 
 			{
@@ -316,6 +344,13 @@ function showGlobal(media: string): GlobalConfig {
 				relationTo: media,
 				admin: { description: 'Square, 1400 to 3000 pixels. Apple Podcasts requires it.' }
 			},
+			{
+				name: 'artworkUrl',
+				label: 'Artwork address',
+				type: 'text',
+				validate: isUrl,
+				admin: { placeholder: 'https://', description: 'Artwork kept at another host. Used when none is chosen above.' }
+			},
 			{ name: 'category', type: 'select', options: CATEGORIES.map((c) => ({ label: c, value: c })), admin: { group: 'Directory listing' } },
 			{
 				name: 'subcategory',
@@ -332,6 +367,36 @@ function showGlobal(media: string): GlobalConfig {
 				admin: { group: 'Directory listing', description: 'Published in the feed. Apple and Spotify use it to verify you own the show.' }
 			},
 			{ name: 'copyright', type: 'text', admin: { group: 'Directory listing' } },
+			{
+				name: 'locked',
+				label: 'Lock the feed',
+				type: 'checkbox',
+				admin: {
+					group: 'Directory listing',
+					description:
+						'Asks other podcast hosts not to import this show from its feed (podcast:locked). It guards against someone copying the show into their own account. Turn it off before you move the show elsewhere.'
+				}
+			},
+			{
+				name: 'podcastGuid',
+				label: 'Show ID',
+				type: 'text',
+				admin: {
+					group: 'Directory listing',
+					readOnly: true,
+					description: 'The show\'s permanent ID across hosts (podcast:guid). Carried over by an import and repeated in the feed. Never changes.'
+				}
+			},
+			{
+				name: 'importedFrom',
+				label: 'Imported from',
+				type: 'text',
+				admin: {
+					group: 'Directory listing',
+					readOnly: true,
+					description: 'The feed this show was last imported from. Import again from there to pick up new episodes.'
+				}
+			},
 			{
 				name: 'theme',
 				type: 'select',

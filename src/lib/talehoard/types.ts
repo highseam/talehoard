@@ -31,8 +31,14 @@ export interface EmbedView {
 }
 
 export interface AudioView {
-	/** Site-relative URL of the audio route, e.g. /audio/abc.mp3. */
+	/**
+	 * Where the audio is: a site-relative URL of the audio route
+	 * (/audio/abc.mp3), or a full address when it is kept at another host.
+	 */
 	path: string;
+	/** True when the audio is at another host: served, counted and paid for there. */
+	remote: boolean;
+	/** 0 when unknown, which only a remote file can be. */
 	bytes: number;
 	mimeType: string;
 	/** Seconds. Null until the file has been probed. */
@@ -81,6 +87,10 @@ export interface ShowView {
 	explicit: boolean;
 	copyright: string | null;
 	artworkUrl: string | null;
+	/** podcast:guid, kept from the host a show was imported from. */
+	podcastGuid: string | null;
+	/** The owner asks other hosts not to import this feed. */
+	locked: boolean;
 	links: ListenLink[];
 	/** Where listeners can back the show. The first is the main one. */
 	support: SupportLink[];

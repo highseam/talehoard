@@ -46,7 +46,8 @@
 <style>
 	.row {
 		display: grid;
-		grid-template-columns: 2ch 40px minmax(0, 1fr) auto 4ch;
+		/* The list sets the two widths from its longest number and running time, so every row lines up. */
+		grid-template-columns: calc(var(--th-number-ch, 2) * 1ch) 40px minmax(0, 1fr) auto calc(var(--th-length-ch, 4) * 1ch);
 		column-gap: 18px;
 		align-items: start;
 		padding: 20px 0;

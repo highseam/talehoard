@@ -13,6 +13,8 @@ const show: ShowView = {
 	explicit: false,
 	copyright: null,
 	artworkUrl: '/media/cover.png',
+	podcastGuid: null,
+	locked: false,
 	links: [],
 	support: [],
 	trackingPrefixes: [],
@@ -34,7 +36,7 @@ function episode(overrides: Partial<EpisodeView> = {}): EpisodeView {
 		excerpt: 'A <first> episode.',
 		explicit: false,
 		guid: 'guid-1',
-		audio: { path: '/audio/one.mp3', bytes: 4519100, mimeType: 'audio/mpeg', duration: 465.6 },
+		audio: { path: '/audio/one.mp3', remote: false, bytes: 4519100, mimeType: 'audio/mpeg', duration: 465.6 },
 		coverUrl: null,
 		embed: null,
 		listenLinks: [],
@@ -84,6 +86,55 @@ describe('applyPrefixes', () => {
 	it('keeps an http scheme and ignores junk prefixes', () => {
 		expect(applyPrefixes('http://localhost:5173/a.mp3', ['op3', 'https://op3.dev/e/'])).toBe(
 			'https://op3.dev/e/http://localhost:5173/a.mp3'
+		);
+	});
+});
+
+describe('audio at another host', () => {
+	const remote = episode({
+		guid: 'Oldhost-20182536',
+		audio: {
+			path: 'https://op3.dev/e/https://media.oldhost.example/show/ep.mp3?x=1&y=2',
+			remote: true,
+			bytes: 0,
+			mimeType: 'audio/mpeg',
+			duration: 1418
+		},
+		coverUrl: 'https://img.oldhost.example/ep.jpg'
+	});
+
+	it('goes out exactly as it came in, without this site\'s stats prefixes', () => {
+		const xml = buildFeed({ ...base, show: { ...show, trackingPrefixes: ['https://op3.dev/e/'] }, episodes: [remote] });
+		expect(xml).toContain(
+			'<enclosure url="https://op3.dev/e/https://media.oldhost.example/show/ep.mp3?x=1&amp;y=2" length="0" type="audio/mpeg"/>'
+		);
+		expect(xml).toContain('<guid isPermaLink="false">Oldhost-20182536</guid>');
+		expect(xml).toContain('<itunes:image href="https://img.oldhost.example/ep.jpg"/>');
+	});
+
+	it('still prefixes audio stored here in the same feed', () => {
+		const xml = buildFeed({ ...base, show: { ...show, trackingPrefixes: ['https://op3.dev/e/'] }, episodes: [remote, episode()] });
+		expect(xml).toContain('<enclosure url="https://op3.dev/e/example.com/audio/one.mp3"');
+	});
+
+	it('repeats the show ID an import carried over, and leaves the tag out otherwise', () => {
+		const id = '29cdca4a-32d8-56ba-b48b-09a011c5daa9';
+		expect(buildFeed({ ...base, show: { ...show, podcastGuid: id }, episodes: [] })).toContain(`<podcast:guid>${id}</podcast:guid>`);
+		expect(buildFeed({ ...base, episodes: [] })).not.toContain('podcast:guid');
+	});
+});
+
+describe('the feed lock', () => {
+	it('says other hosts may import the show unless the owner locks it', () => {
+		expect(buildFeed({ ...base, episodes: [] })).toContain('<podcast:locked owner="hello@example.com">no</podcast:locked>');
+		expect(buildFeed({ ...base, show: { ...show, locked: true }, episodes: [] })).toContain(
+			'<podcast:locked owner="hello@example.com">yes</podcast:locked>'
+		);
+	});
+
+	it('leaves the owner out when no address is set', () => {
+		expect(buildFeed({ ...base, show: { ...show, ownerEmail: null, locked: true }, episodes: [] })).toContain(
+			'<podcast:locked>yes</podcast:locked>'
 		);
 	});
 });

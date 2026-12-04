@@ -39,9 +39,13 @@ export class ListenMeter {
 // listener once per file per day whatever arrives.
 const reported = new Set<string>();
 
-/** A meter for an audio URL on this site, or null when it was already reported. */
+/**
+ * A meter for an audio URL on this site, or null when there is nothing to
+ * report: it was reported already, or the audio is at another host, which
+ * counts its own plays and would not know what to do with ours.
+ */
 export function listenMeter(audioUrl: string): ListenMeter | null {
-	if (reported.has(audioUrl)) return null;
+	if (!audioUrl.startsWith('/audio/') || reported.has(audioUrl)) return null;
 	return new ListenMeter(() => {
 		reported.add(audioUrl);
 		// keepalive lets the report finish if the page is closed right after.

@@ -4,7 +4,7 @@
  *
  *   [0:12] Maya: Define everyone I know.        ← one line per turn
  *
- *   WEBVTT                                       ← or a pasted .vtt file
+ *   WEBVTT                                       ← or a pasted .vtt or .srt file
  *   00:00:12.000 --> 00:00:14.500
  *   <v Maya>Define everyone I know.
  *
@@ -21,6 +21,8 @@ export interface TranscriptSegment {
 
 const LINE = /^\s*(?:\[?(\d{1,2}(?::\d{2}){1,2}(?:[.,]\d+)?)\]?\s+)?(?:([^:\n]{1,40}?):\s+)?(.+?)\s*$/;
 const CUE = /^\s*((?:\d{1,2}:)?\d{2}:\d{2}[.,]\d{3})\s+-->\s+((?:\d{1,2}:)?\d{2}:\d{2}[.,]\d{3})/;
+/** A cue line anywhere in the text: an SRT file opens with a cue number, not a header. */
+const HAS_CUE = new RegExp(CUE.source, 'm');
 
 function parseVtt(text: string): TranscriptSegment[] {
 	const segments: TranscriptSegment[] = [];
@@ -49,7 +51,7 @@ function parseVtt(text: string): TranscriptSegment[] {
 
 export function parseTranscript(text: string | null | undefined): TranscriptSegment[] {
 	if (!text || !text.trim()) return [];
-	if (/^﻿?WEBVTT/.test(text.trimStart()) || CUE.test(text)) return parseVtt(text);
+	if (/^\ufeff?WEBVTT/.test(text.trimStart()) || HAS_CUE.test(text)) return parseVtt(text);
 
 	const segments: TranscriptSegment[] = [];
 	for (const line of text.replace(/\r/g, '').split('\n')) {

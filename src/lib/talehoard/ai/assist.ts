@@ -32,6 +32,8 @@ export interface AssistEpisode {
 	chapters: { start: number; title: string }[];
 	people: string[];
 	audio: AssistAudio | null;
+	/** The audio is at another host (an imported episode), where it cannot be read in pieces from here. */
+	remoteAudio: boolean;
 }
 
 const asDoc = (value: unknown): Doc | null =>
@@ -98,6 +100,7 @@ export async function loadAssistEpisode(event: RequestEvent, id: string): Promis
 		transcript: text(doc.transcript),
 		chapters,
 		people: [...new Set(people)],
-		audio
+		audio,
+		remoteAudio: !audio && doc.source !== 'external' && /^https?:\/\//i.test(text(doc.audioUrl))
 	};
 }

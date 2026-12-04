@@ -40,7 +40,9 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 	const today = utcDay(Date.now());
 	const downloads = db ? await readTotal(db, shiftDay(today, -6), today).catch(() => null) : null;
 
-	const inFeed = live.episodes.filter((episode) => episode.source === 'hosted' && episode.audio).length;
+	// Exact while the whole list fits in one read; past that, the count of published episodes stands in.
+	const loaded = live.episodes.filter((episode) => episode.source === 'hosted' && episode.audio).length;
+	const inFeed = live.hasNextPage ? Math.max(loaded, live.totalDocs) : loaded;
 	const settings = '/admin/globals/show';
 
 	// What Apple Podcasts and Spotify need before they will list a show.

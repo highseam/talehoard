@@ -33,7 +33,7 @@
 		<div>
 			<h1 class="text-2xl font-semibold tracking-tight">{data.show.title}</h1>
 			<p class="mt-0.5 text-sm text-(--color-muted)">
-				{data.episodes.inFeed}
+				{data.episodes.inFeed.toLocaleString()}
 				{data.episodes.inFeed === 1 ? 'episode' : 'episodes'} in the feed{#if data.episodes.drafts > 0}, {data.episodes.drafts}
 					in draft{/if}
 			</p>

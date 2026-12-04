@@ -52,6 +52,14 @@ describe('parseTranscript', () => {
 		]);
 	});
 
+	it('reads an SRT file, which opens with a cue number and uses commas', () => {
+		const srt = '1\n00:00:00,000 --> 00:00:02,500\nDefine everyone\n\n2\n00:01:02,500 --> 00:01:05,000\n<i>I know.</i>\n';
+		expect(parseTranscript(srt)).toEqual([
+			{ start: 0, speaker: null, text: 'Define everyone' },
+			{ start: 62.5, speaker: null, text: 'I know.' }
+		]);
+	});
+
 	it('round-trips through formatTranscript', () => {
 		const text = '[0:00] Alex: First.\n[1:02:03] Maya: Second.';
 		expect(formatTranscript(parseTranscript(text))).toBe(text);

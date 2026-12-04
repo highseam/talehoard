@@ -1,6 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import type { Doc } from 'highseam/core/types.js';
 import type { PageServerLoad } from './$types';
+import { findAll } from '$lib/talehoard/load';
 import { utcDay } from '$lib/talehoard/stats';
 import { readReport, type StatsReport } from '$lib/talehoard/statsStore';
 
@@ -33,14 +34,15 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 	const req = { user: locals.user };
 	const [report, episodes, files] = await Promise.all([
 		readReport(db, utcDay(Date.now()), days),
-		locals.cms.find(req, 'episodes', { sort: '-publishedAt', limit: 500 }, { depth: 0 }).catch(() => ({ docs: [] as Doc[] })),
-		locals.cms.find(req, 'audio', { limit: 500 }, { depth: 0 }).catch(() => ({ docs: [] as Doc[] }))
+		// Only episodes with a file stored here can have downloads counted here.
+		findAll(locals.cms, req, 'episodes', { where: { audio: { exists: true } }, sort: '-publishedAt' }).catch(() => [] as Doc[]),
+		findAll(locals.cms, req, 'audio').catch(() => [] as Doc[])
 	]);
 
 	const counts = new Map(report.audio.map((row) => [row.audio, row]));
 	const rows: EpisodeRow[] = [];
 	const linked = new Set<string>();
-	for (const doc of episodes.docs) {
+	for (const doc of episodes) {
 		const audio = refId(doc.audio);
 		if (!audio || doc.source === 'external') continue;
 		linked.add(audio);
@@ -54,7 +56,7 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 		});
 	}
 	// Downloads of files that were since swapped out or unlinked still happened.
-	const filenames = new Map(files.docs.map((doc) => [String(doc.id), typeof doc.filename === 'string' ? doc.filename : null]));
+	const filenames = new Map(files.map((doc) => [String(doc.id), typeof doc.filename === 'string' ? doc.filename : null]));
 	for (const row of report.audio) {
 		if (linked.has(row.audio)) continue;
 		rows.push({

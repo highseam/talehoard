@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ListenMeter } from './listen';
+import { ListenMeter, listenMeter } from './listen';
 
 function play(meter: ListenMeter, from: number, seconds: number, duration: number, step = 0.25) {
 	for (let t = from; t <= from + seconds + 1e-9; t += step) meter.tick(t, duration);
@@ -50,5 +50,16 @@ describe('ListenMeter', () => {
 		expect(reports).toBe(0);
 		play(meter, 50, 11, Number.NaN);
 		expect(reports).toBe(1);
+	});
+});
+
+describe('listenMeter', () => {
+	it('meters audio served by this site', () => {
+		expect(listenMeter('/audio/abc/one.mp3')).toBeInstanceOf(ListenMeter);
+	});
+
+	it('leaves audio at another host alone: there is nowhere here to report it', () => {
+		expect(listenMeter('https://media.oldhost.example/show/ep.mp3')).toBeNull();
+		expect(listenMeter('//media.oldhost.example/audio/ep.mp3')).toBeNull();
 	});
 });

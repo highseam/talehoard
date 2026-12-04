@@ -3,14 +3,23 @@
 	import PlayButton from '$lib/talehoard/components/PlayButton.svelte';
 	import { platformLabel } from '$lib/talehoard/preset';
 	import { formatDate, formatTime } from '$lib/talehoard/time';
+	import { absolute } from '$lib/talehoard/url';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
 
 	const show = $derived(data.show);
-	const latest = $derived(data.episodes[0]);
-	const rest = $derived(data.episodes.slice(1));
-	const artwork = $derived(show.artworkUrl ? `${data.origin}${show.artworkUrl}` : null);
+	// Page 1 is the home page: the show, its latest episode, then the list.
+	// Later pages are the archive, a plain list under a small heading.
+	const first = $derived(data.page === 1);
+	const latest = $derived(first ? data.episodes[0] : undefined);
+	const rest = $derived(first ? data.episodes.slice(1) : data.episodes);
+	const pageUrl = (page: number) => (page <= 1 ? '/' : `/?page=${page}`);
+	// Room for the longest episode number in the list, so "7" and "1060" line up.
+	const numberWidth = $derived(Math.max(2, ...rest.map((item) => String(item.episode.number ?? '').length)));
+	// "1:03:37" needs more room than "59:05".
+	const lengthWidth = $derived(rest.some((item) => (item.episode.audio?.duration ?? 0) >= 3600) ? 6 : 4);
+	const artwork = $derived(show.artworkUrl ? absolute(data.origin, show.artworkUrl) : null);
 
 	const jsonLd = $derived(
 		JSON.stringify({
@@ -27,9 +36,11 @@
 </script>
 
 <svelte:head>
-	<title>{show.title}</title>
+	<title>{first ? show.title : `All episodes, page ${data.page} | ${show.title}`}</title>
 	<meta name="description" content={show.description} />
-	<link rel="canonical" href="{data.origin}/" />
+	<link rel="canonical" href="{data.origin}{pageUrl(data.page)}" />
+	{#if data.page > 1}<link rel="prev" href="{data.origin}{pageUrl(data.page - 1)}" />{/if}
+	{#if data.hasNextPage}<link rel="next" href="{data.origin}{pageUrl(data.page + 1)}" />{/if}
 	<meta property="og:type" content="website" />
 	<meta property="og:title" content={show.title} />
 	<meta property="og:description" content={show.description} />
@@ -38,6 +49,13 @@
 </svelte:head>
 
 <div class="th-wrap">
+	{#if !first}
+		<header class="archive">
+			<p class="th-muted"><a href="/">{show.title}</a></p>
+			<h1 class="th-display">All episodes</h1>
+			<p class="th-muted th-num">Page {data.page} of {data.pages}</p>
+		</header>
+	{:else}
 	<section class="hero" class:with-art={Boolean(show.artworkUrl)}>
 		{#if show.artworkUrl}
 			<img class="artwork" src={show.artworkUrl} alt="{show.title} cover art" width="240" height="240" />
@@ -59,6 +77,7 @@
 			{/if}
 		</div>
 	</section>
+	{/if}
 
 	{#if latest}
 		<section class="latest" aria-labelledby="latest-label">
@@ -85,17 +104,36 @@
 			</div>
 		</section>
 
-		{#if rest.length}
-			<section aria-labelledby="earlier-label" class="earlier">
-				<h2 class="th-label" id="earlier-label">Earlier episodes</h2>
-				<ol class="list">
-					{#each rest as item (item.episode.id)}
-						<EpisodeRow episode={item.episode} playable={item.playable} locale={show.language} />
-					{/each}
-				</ol>
-			</section>
-		{/if}
-	{:else}
+	{/if}
+
+	{#if rest.length}
+		<section aria-label={first ? 'Earlier episodes' : 'Episodes'} class="earlier">
+			{#if first}<h2 class="th-label">Earlier episodes</h2>{/if}
+			<ol class="list" style:--th-number-ch={numberWidth} style:--th-length-ch={lengthWidth}>
+				{#each rest as item (item.episode.id)}
+					<EpisodeRow episode={item.episode} playable={item.playable} locale={show.language} />
+				{/each}
+			</ol>
+		</section>
+	{/if}
+
+	{#if data.page > 1 || data.hasNextPage}
+		<nav class="pages" aria-label="More episodes">
+			{#if data.page > 1}
+				<a rel="prev" href={pageUrl(data.page - 1)}>Newer episodes</a>
+			{:else}
+				<span></span>
+			{/if}
+			<span class="th-muted th-num">Page {data.page} of {data.pages}</span>
+			{#if data.hasNextPage}
+				<a rel="next" href={pageUrl(data.page + 1)}>Older episodes</a>
+			{:else}
+				<span></span>
+			{/if}
+		</nav>
+	{/if}
+
+	{#if first && !latest}
 		<section class="empty">
 			<h2 class="th-display">No episodes yet</h2>
 			<p>Publish your first one in the <a href="/admin">admin</a>. It will appear here and in the feed.</p>
@@ -188,6 +226,31 @@
 		margin: 0;
 		padding: 0;
 		border-bottom: 1px solid var(--th-line);
+	}
+	.archive {
+		padding: 40px 0 8px;
+	}
+	.archive h1 {
+		font-size: var(--th-size-feature);
+		margin: 6px 0;
+	}
+	.archive p {
+		margin: 0;
+		font-size: var(--th-size-small);
+	}
+	.pages {
+		display: grid;
+		grid-template-columns: 1fr auto 1fr;
+		align-items: baseline;
+		gap: 16px;
+		padding: 28px 0 8px;
+		font-size: var(--th-size-small);
+	}
+	.pages a {
+		font-weight: 600;
+	}
+	.pages > :last-child {
+		text-align: right;
 	}
 	.empty {
 		padding: 24px 0 48px;

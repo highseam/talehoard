@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { storageKey, toEpisode } from './load';
+import type { CMS } from 'highseam/core/cms.js';
+import { findAll, storageKey, toEpisode } from './load';
 import type { Doc } from 'highseam/core/types.js';
 
 const doc = {
@@ -31,7 +32,7 @@ describe('toEpisode', () => {
 	it('maps a populated document', () => {
 		const episode = toEpisode(doc);
 		expect(episode.slug).toBe('the-crowd');
-		expect(episode.audio).toEqual({ path: '/audio/abc/part-4.mp3', bytes: 2458484, mimeType: 'audio/mpeg', duration: 258.2 });
+		expect(episode.audio).toEqual({ path: '/audio/abc/part-4.mp3', remote: false, bytes: 2458484, mimeType: 'audio/mpeg', duration: 258.2 });
 		expect(episode.hosts.map((p) => p.name)).toEqual(['Maya']);
 		expect(episode.topics).toEqual(['Boxing']);
 	});
@@ -80,10 +81,96 @@ describe('toEpisode', () => {
 	});
 });
 
+describe('audio and covers at another host', () => {
+	const imported = {
+		id: 'e2',
+		title: 'Imported',
+		audioUrl: 'https://media.example.com/show/ep-12.mp3?updated=1',
+		audioBytes: 31337000,
+		audioType: 'audio/mpeg',
+		audioDuration: 1418,
+		coverUrl: 'https://img.example.com/ep-12.jpg'
+	} as unknown as Doc;
+
+	it('plays an imported episode from where its audio already is', () => {
+		const episode = toEpisode(imported);
+		expect(episode.audio).toEqual({
+			path: 'https://media.example.com/show/ep-12.mp3?updated=1',
+			remote: true,
+			bytes: 31337000,
+			mimeType: 'audio/mpeg',
+			duration: 1418
+		});
+		expect(episode.coverUrl).toBe('https://img.example.com/ep-12.jpg');
+	});
+
+	it('prefers a file uploaded here, and a cover chosen here', () => {
+		const moved = toEpisode({
+			...imported,
+			audio: { id: 'a1', url: '/media/abc/ep-12.mp3', filesize: 100, mimeType: 'audio/mpeg' },
+			cover: { id: 'm1', url: '/media/abc/cover.jpg' }
+		} as unknown as Doc);
+		expect(moved.audio?.path).toBe('/audio/abc/ep-12.mp3');
+		expect(moved.audio?.remote).toBe(false);
+		expect(moved.coverUrl).toBe('/media/abc/cover.jpg');
+	});
+
+	it('does without a size or length the old feed never stated', () => {
+		const sparse = toEpisode({ id: 'e3', audioUrl: 'https://media.example.com/a.mp3' } as unknown as Doc);
+		expect(sparse.audio).toMatchObject({ remote: true, bytes: 0, mimeType: 'audio/mpeg', duration: null });
+	});
+
+	it('ignores an address that is not a web address', () => {
+		expect(toEpisode({ id: 'e4', audioUrl: 'javascript:alert(1)', coverUrl: '/etc/passwd' } as unknown as Doc)).toMatchObject({
+			audio: null,
+			coverUrl: null
+		});
+	});
+});
+
 describe('storageKey', () => {
 	it('reads the key from an upload URL', () => {
 		expect(storageKey({ id: 'a', url: '/media/abc/file.mp3' } as Doc)).toBe('abc/file.mp3');
 		expect(storageKey({ id: 'a', url: 'https://elsewhere.example/file.mp3' } as Doc)).toBeNull();
 		expect(storageKey(null)).toBeNull();
+	});
+});
+
+describe('findAll', () => {
+	/** A stand-in for the CMS that hands out 100 documents a page, as highseam does. */
+	function fakeCms(total: number) {
+		const calls: { limit?: number; page?: number }[] = [];
+		const cms = {
+			find: async (_req: unknown, _slug: string, args: { limit?: number; page?: number }) => {
+				calls.push(args);
+				const size = Math.min(args.limit ?? 10, 100);
+				const start = ((args.page ?? 1) - 1) * size;
+				const docs = Array.from({ length: Math.max(0, Math.min(size, total - start)) }, (_, i) => ({ id: String(start + i) }));
+				return { docs, totalDocs: total, hasNextPage: start + size < total };
+			}
+		} as unknown as CMS;
+		return { cms, calls };
+	}
+
+	it('reads past the hundred a single request returns', async () => {
+		const { cms, calls } = fakeCms(1060);
+		const docs = await findAll(cms, { user: null }, 'episodes', { sort: '-publishedAt' });
+		expect(docs).toHaveLength(1060);
+		expect(docs[1059].id).toBe('1059');
+		expect(calls).toHaveLength(11);
+		expect(calls[10]).toMatchObject({ limit: 100, page: 11, sort: '-publishedAt' });
+	});
+
+	it('stops at one request when everything fits, and at the ceiling when it does not', async () => {
+		const small = fakeCms(4);
+		expect(await findAll(small.cms, { user: null }, 'episodes')).toHaveLength(4);
+		expect(small.calls).toHaveLength(1);
+		const big = fakeCms(5000);
+		expect(await findAll(big.cms, { user: null }, 'episodes', {}, { max: 250 })).toHaveLength(250);
+		expect(big.calls).toHaveLength(3);
+	});
+
+	it('answers an empty list for an empty collection', async () => {
+		expect(await findAll(fakeCms(0).cms, { user: null }, 'episodes')).toEqual([]);
 	});
 });
