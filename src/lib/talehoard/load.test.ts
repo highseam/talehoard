@@ -174,3 +174,27 @@ describe('findAll', () => {
 		expect(await findAll(fakeCms(0).cms, { user: null }, 'episodes')).toEqual([]);
 	});
 });
+
+describe('people and the show', () => {
+	it('reads a person\'s links, dropping rows that are not usable', () => {
+		const episode = toEpisode({
+			id: 'e9',
+			hosts: [
+				{
+					id: 'p1',
+					name: 'Maya',
+					slug: 'maya',
+					photo: { id: 'm1', url: '/media/k/maya.jpg' },
+					links: [
+						{ label: 'Website', url: 'https://maya.example' },
+						{ label: '', url: 'https://nolabel.example' },
+						{ label: 'Bad', url: 'javascript:alert(1)' }
+					]
+				}
+			]
+		} as unknown as Doc);
+		expect(episode.hosts).toEqual([
+			{ id: 'p1', name: 'Maya', slug: 'maya', role: null, bio: null, photoUrl: '/media/k/maya.jpg', links: [{ label: 'Website', url: 'https://maya.example' }] }
+		]);
+	});
+});

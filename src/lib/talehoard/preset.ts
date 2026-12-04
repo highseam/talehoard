@@ -147,10 +147,22 @@ function audioCollection(options: PodcastOptions): CollectionConfig {
 	};
 }
 
+/** Where an episode's transcript is shown on the site. */
+export const TRANSCRIPT_LAYOUTS = [
+	{ value: 'below', label: 'Under the show notes' },
+	{ value: 'tabs', label: 'In a tab beside the show notes' },
+	{ value: 'page', label: 'On a page of its own' }
+] as const;
+export type TranscriptLayout = (typeof TRANSCRIPT_LAYOUTS)[number]['value'];
+
 function peopleCollection(media: string): CollectionConfig {
 	return {
 		slug: 'people',
-		admin: { useAsTitle: 'name', defaultColumns: ['name', 'role'], description: 'Hosts and guests, credited on episodes and in the feed.' },
+		admin: {
+			useAsTitle: 'name',
+			defaultColumns: ['photo', 'name', 'role'],
+			description: 'Hosts and guests. Each gets a page on the site listing the episodes they are on, and a credit in the feed.'
+		},
 		access: { read: () => true, create: isLoggedIn, update: isLoggedIn, delete: isLoggedIn },
 		hooks: {
 			beforeValidate: [
@@ -163,9 +175,28 @@ function peopleCollection(media: string): CollectionConfig {
 		fields: [
 			{ name: 'name', type: 'text', required: true },
 			{ name: 'slug', type: 'text', unique: true, validate: isSlug, admin: { description: 'Filled from the name when left empty' } },
-			{ name: 'role', type: 'text', admin: { placeholder: 'Host, producer, guest…' } },
-			{ name: 'bio', type: 'textarea' },
-			{ name: 'photo', type: 'upload', relationTo: media, admin: { position: 'sidebar' } }
+			{ name: 'role', type: 'text', admin: { placeholder: 'Host, producer, guest…', description: 'Shown under the name wherever this person is credited.' } },
+			{
+				name: 'bio',
+				type: 'textarea',
+				admin: { description: 'A few sentences. Shown on their page and, for a host, on the home page.' }
+			},
+			{
+				name: 'links',
+				label: 'Where to find them',
+				type: 'array',
+				fields: [
+					{ name: 'label', type: 'text', required: true, admin: { placeholder: 'Website, Bluesky, Instagram…' } },
+					{ name: 'url', label: 'Address', type: 'text', required: true, validate: isUrl, admin: { placeholder: 'https://' } }
+				],
+				admin: { description: 'Shown on their page.' }
+			},
+			{
+				name: 'photo',
+				type: 'upload',
+				relationTo: media,
+				admin: { position: 'sidebar', description: 'Square works best. Shown round, small on episodes and larger on their own page.' }
+			}
 		]
 	};
 }
@@ -405,6 +436,26 @@ function showGlobal(media: string): GlobalConfig {
 					group: 'Directory listing',
 					readOnly: true,
 					description: 'The feed this show was last imported from. Import again from there to pick up new episodes.'
+				}
+			},
+			{
+				name: 'hosts',
+				label: 'Hosts',
+				type: 'relationship',
+				relationTo: 'people',
+				hasMany: true,
+				admin: { description: 'The regular voices of the show, introduced on the home page. Add them under People first.' }
+			},
+			{
+				name: 'transcriptLayout',
+				label: 'Where transcripts go',
+				type: 'select',
+				defaultValue: 'below',
+				options: TRANSCRIPT_LAYOUTS.map((l) => ({ label: l.label, value: l.value })),
+				admin: {
+					group: 'Look',
+					description:
+						'Under the notes suits short episodes. Tabs keep a long transcript out of the way until asked for. A page of its own suits long episodes and gives the transcript its own address.'
 				}
 			},
 			{

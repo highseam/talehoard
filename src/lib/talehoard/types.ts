@@ -10,6 +10,7 @@ export interface PersonView {
 	role: string | null;
 	bio: string | null;
 	photoUrl: string | null;
+	links: { label: string; url: string }[];
 }
 
 export interface ChapterView {
@@ -93,6 +94,10 @@ export interface ShowView {
 	locked: boolean;
 	/** The show moved here from another host: the feed names itself as the new address. */
 	moved: boolean;
+	/** The regular voices, introduced on the home page. */
+	hosts: PersonView[];
+	/** Where an episode's transcript is shown: under the notes, in a tab, or on its own page. */
+	transcriptLayout: 'below' | 'tabs' | 'page';
 	links: ListenLink[];
 	/** Where listeners can back the show. The first is the main one. */
 	support: SupportLink[];

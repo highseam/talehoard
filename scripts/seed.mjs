@@ -143,11 +143,14 @@ async function main() {
 	console.log(`Show settings saved: ${show.title}`);
 
 	const people = {};
-	for (const { key, ...person } of demo.people) {
-		people[key] = (await json('/api/people', person)).doc.id;
+	for (const { key, photo, photoAlt, ...person } of demo.people) {
+		const photoDoc = photo ? await upload('media', join(demoDir, photo), { alt: photoAlt ?? person.name }) : null;
+		people[key] = (await json('/api/people', { ...person, ...(photoDoc ? { photo: photoDoc.id } : {}) })).doc.id;
 		console.log(`Person: ${person.name}`);
 	}
 	const hosts = Object.values(people);
+	// The regular hosts are introduced on the home page.
+	await json('/api/globals/show', { hosts });
 
 	for (const episode of demo.episodes) {
 		const audioDoc = await upload('audio', join(audioDir, episode.audio));

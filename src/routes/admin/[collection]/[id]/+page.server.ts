@@ -5,8 +5,10 @@ import { formToData } from 'highseam/admin/form.js';
 import { loadRelOptions } from 'highseam/admin/server.js';
 import { changedFields } from 'highseam/admin/version-diff.js';
 import { APIError, ValidationError, type Doc } from 'highseam/core/types.js';
+import { audioFacts, episodeAudioFacts } from '$lib/talehoard/audioFacts';
+import { stores } from '$lib/talehoard/load';
 
-export const load: PageServerLoad = async ({ locals, params, url }) => {
+export const load: PageServerLoad = async ({ locals, params, url, platform }) => {
 	const { cms, user } = locals;
 	if (!cms.hasCollection(params.collection)) error(404, 'Unknown collection');
 	const col = cms.collection(params.collection);
@@ -106,6 +108,13 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 			locales: cms.config.localization?.locales ?? [],
 			hasLocalizedFields: col.fields.some((f) => f.localized),
 			usage,
+			// Talehoard: something to listen to, on an audio file and on an episode that has one.
+			listen:
+				params.collection === 'audio'
+					? await audioFacts(stores(locals, platform), doc)
+					: params.collection === 'episodes'
+						? await episodeAudioFacts(stores(locals, platform), formDoc as Doc, user)
+						: null,
 			mediaAspects: cms.config.media?.aspects ?? [],
 		galleryLayouts: cms.config.media?.galleryLayouts ?? [],
 			lockedBy: lock.lockedBy,

@@ -7,8 +7,16 @@
 	let {
 		segments,
 		episode,
-		preview = 10
-	}: { segments: TranscriptSegment[]; episode: PlayerEpisode | null; preview?: number } = $props();
+		preview = 10,
+		moreHref = null
+	}: {
+		segments: TranscriptSegment[];
+		episode: PlayerEpisode | null;
+		/** Lines shown before the rest is folded away. Infinity shows them all. */
+		preview?: number;
+		/** Where the whole transcript is, when it has a page of its own: the button becomes a link there. */
+		moreHref?: string | null;
+	} = $props();
 
 	let expanded = $state(false);
 
@@ -55,7 +63,9 @@
 	{/each}
 </div>
 
-{#if segments.length > preview}
+{#if segments.length > preview && moreHref}
+	<a class="th-button more" href={moreHref}>Read the full transcript</a>
+{:else if segments.length > preview}
 	<button type="button" class="th-button more" aria-expanded={expanded} onclick={() => (expanded = !expanded)}>
 		{expanded ? 'Show less' : `Show full transcript (${segments.length} lines)`}
 	</button>
@@ -100,6 +110,7 @@
 		color: var(--th-ink);
 	}
 	.more {
+		display: inline-block;
 		margin-top: 16px;
 	}
 </style>

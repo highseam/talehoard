@@ -18,13 +18,17 @@
 			"key": "maya",
 			"name": "Maya",
 			"role": "Host",
-			"bio": "Has read the source closely and steers the conversation. Short, precise and dry."
+			"bio": "Has read the source closely and steers the conversation. Short, precise and dry. Brings printed notes and lets her tea go cold.",
+			"photo": "maya.jpg",
+			"photoAlt": "Maya, drawn at a microphone"
 		},
 		{
 			"key": "alex",
 			"name": "Alex",
 			"role": "Host",
-			"bio": "Comes to each topic fresh and reacts as he goes."
+			"bio": "Comes to each topic fresh and reacts as he goes. Brings a cup of tea, a strong feeling, and at least one story of his dad's.",
+			"photo": "alex.jpg",
+			"photoAlt": "Alex, drawn at a microphone"
 		}
 	],
 	"episodes": [

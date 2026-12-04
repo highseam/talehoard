@@ -7,6 +7,7 @@
 	import { editorUi } from 'highseam/admin/editor-ui.svelte.js';
 	import VersionCompare from 'highseam/admin/VersionCompare.svelte';
 	import UsageList from 'highseam/admin/UsageList.svelte';
+	import AudioListen from './AudioListen.svelte';
 	import { confirmDelete } from 'highseam/admin/usage.js';
 	import type { ActionData, PageData } from './$types';
 
@@ -343,6 +344,10 @@
 	</div>
 {/if}
 
+
+{#if data.listen}
+	<AudioListen facts={data.listen} heading={data.collection.slug === 'episodes' ? 'Listen to this episode' : 'Listen'} />
+{/if}
 
 <!-- Versions and media usage: side columns normally; under the form when the
      preview pane is open. -->

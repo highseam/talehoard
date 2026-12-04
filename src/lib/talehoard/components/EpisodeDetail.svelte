@@ -36,6 +36,18 @@
 	const embedCode = $derived(
 		`<iframe src="${origin}/embed/${episode.slug}" title="${episode.title.replace(/"/g, '&quot;')}" width="100%" height="180" frameborder="0" loading="lazy"></iframe>`
 	);
+	// Where the transcript goes is the show's choice. Tabs only make sense with
+	// both notes and a transcript to switch between.
+	const layout = $derived(show.transcriptLayout);
+	const hasNotes = $derived(Boolean(episode.notes));
+	const hasTranscript = $derived(episode.transcript.length > 0);
+	const tabbed = $derived(layout === 'tabs' && hasNotes && hasTranscript);
+	let tab = $state<'notes' | 'transcript'>('notes');
+	$effect(() => {
+		// A link to #transcript, or to a moment (?t=), opens on the transcript.
+		if (tabbed && (location.hash === '#transcript' || startAt !== null)) tab = 'transcript';
+	});
+
 	let copied = $state(false);
 	async function copyEmbed() {
 		try {
@@ -84,18 +96,50 @@
 
 	<div class="columns">
 		<div class="main">
-			{#if episode.notes}
-				<section aria-labelledby="notes-title">
-					<h2 class="th-label" id="notes-title">Show notes</h2>
+			{#if tabbed}
+				<!-- Both panels stay in the page, for search engines and for find-in-page; one is hidden. -->
+				<div class="tabs" role="tablist" aria-label="Show notes and transcript">
+					<button type="button" role="tab" id="tab-notes" aria-controls="panel-notes" aria-selected={tab === 'notes'} onclick={() => (tab = 'notes')}>
+						Show notes
+					</button>
+					<button
+						type="button"
+						role="tab"
+						id="tab-transcript"
+						aria-controls="panel-transcript"
+						aria-selected={tab === 'transcript'}
+						onclick={() => (tab = 'transcript')}
+					>
+						Transcript
+					</button>
+				</div>
+				<div role="tabpanel" id="panel-notes" aria-labelledby="tab-notes" hidden={tab !== 'notes'}>
 					<div class="th-prose"><RichTextRenderer content={episode.notes as never} /></div>
-				</section>
-			{/if}
+				</div>
+				<div role="tabpanel" id="panel-transcript" aria-labelledby="tab-transcript" hidden={tab !== 'transcript'}>
+					<Transcript segments={episode.transcript} episode={playable} preview={Infinity} />
+				</div>
+			{:else}
+				{#if hasNotes}
+					<section aria-labelledby="notes-title">
+						<h2 class="th-label" id="notes-title">Show notes</h2>
+						<div class="th-prose"><RichTextRenderer content={episode.notes as never} /></div>
+					</section>
+				{/if}
 
-			{#if episode.transcript.length}
-				<section aria-labelledby="transcript-title">
-					<h2 class="th-label" id="transcript-title">Transcript</h2>
-					<Transcript segments={episode.transcript} episode={playable} />
-				</section>
+				{#if hasTranscript}
+					<section aria-labelledby="transcript-title" id="transcript">
+						<h2 class="th-label" id="transcript-title">Transcript</h2>
+						{#if layout === 'page'}
+							<!-- The opening lines here; the whole of it on its own page. -->
+							<Transcript segments={episode.transcript} episode={playable} preview={4} moreHref="/episodes/{episode.slug}/transcript" />
+						{:else if layout === 'tabs'}
+							<Transcript segments={episode.transcript} episode={playable} preview={Infinity} />
+						{:else}
+							<Transcript segments={episode.transcript} episode={playable} />
+						{/if}
+					</section>
+				{/if}
 			{/if}
 		</div>
 
@@ -117,7 +161,11 @@
 									<img src={person.photoUrl} alt="" width="40" height="40" />
 								{/if}
 								<span>
-									<strong>{person.name}</strong>
+									{#if person.slug}
+										<a class="name" href="/people/{person.slug}">{person.name}</a>
+									{:else}
+										<strong>{person.name}</strong>
+									{/if}
 									<span class="th-muted role">{label}</span>
 								</span>
 							</li>
@@ -227,6 +275,35 @@
 			top: 24px;
 			align-self: start;
 		}
+	}
+	.tabs {
+		display: flex;
+		gap: 24px;
+		border-bottom: 1px solid var(--th-line);
+		margin-bottom: 20px;
+	}
+	.tabs button {
+		appearance: none;
+		background: none;
+		border: 0;
+		border-bottom: 3px solid transparent;
+		margin-bottom: -1px;
+		padding: 0 0 10px;
+		font: inherit;
+		font-size: var(--th-label-size);
+		font-weight: var(--th-label-weight);
+		color: var(--th-muted);
+		cursor: pointer;
+	}
+	.tabs button:hover {
+		color: var(--th-ink);
+	}
+	.tabs button[aria-selected='true'] {
+		color: var(--th-ink);
+		border-bottom-color: var(--th-accent);
+	}
+	.people a.name {
+		font-weight: 700;
 	}
 	.people {
 		list-style: none;

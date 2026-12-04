@@ -84,9 +84,15 @@ function person(value: unknown): PersonView | null {
 		slug: text(doc.slug),
 		role: display(doc.role),
 		bio: display(doc.bio),
-		photoUrl: uploadUrl(doc.photo)
+		photoUrl: uploadUrl(doc.photo),
+		links: (Array.isArray(doc.links) ? doc.links : [])
+			.map((row) => ({ label: display((row as Doc)?.label) ?? '', url: remoteUrl((row as Doc)?.url) ?? '' }))
+			.filter((link) => link.label && link.url)
 	};
 }
+
+/** A person as the site shows them. Null for a document with no name. */
+export const toPerson = person;
 
 function people(value: unknown): PersonView[] {
 	return Array.isArray(value) ? value.map(person).filter((p): p is PersonView => p !== null) : [];
@@ -187,7 +193,8 @@ export function toEpisode(doc: Doc, mode: 'full' | 'list' = 'full'): EpisodeView
 }
 
 export async function getShow({ cms }: Stores): Promise<ShowView> {
-	const doc = await cms.findGlobal(anon, 'show', { depth: 1 });
+	// Depth 2: the hosts are people, and their photos are one step further.
+	const doc = await cms.findGlobal(anon, 'show', { depth: 2 });
 	const category = text(doc.category);
 	const subcategory = text(doc.subcategory);
 	const prefixes = Array.isArray(doc.trackingPrefixes) ? doc.trackingPrefixes : [];
@@ -205,6 +212,8 @@ export async function getShow({ cms }: Stores): Promise<ShowView> {
 		podcastGuid: text(doc.podcastGuid),
 		locked: doc.locked === true,
 		moved: doc.moved === true,
+		hosts: people(doc.hosts),
+		transcriptLayout: doc.transcriptLayout === 'tabs' || doc.transcriptLayout === 'page' ? doc.transcriptLayout : 'below',
 		links: links(doc.links),
 		support: supportLinks(doc.support),
 		trackingPrefixes: prefixes.map((row) => text(row?.prefix)).filter((p): p is string => p !== null),
@@ -308,7 +317,8 @@ export async function listFeedEpisodes(st: Stores): Promise<EpisodeView[]> {
 }
 
 export async function getEpisode(st: Stores, slug: string): Promise<EpisodeView | null> {
-	const result = await st.cms.find(anon, 'episodes', { where: { slug: { equals: slug } }, limit: 1 }, { depth: 1 });
+	// Depth 2, so the photos of the people credited come with them.
+	const result = await st.cms.find(anon, 'episodes', { where: { slug: { equals: slug } }, limit: 1 }, { depth: 2 });
 	const doc = result.docs[0];
 	if (!doc) return null;
 	const episode = toEpisode(doc);
@@ -323,7 +333,7 @@ export async function getEpisode(st: Stores, slug: string): Promise<EpisodeView 
  * raw document too: the preview overlays unsaved edits on it.
  */
 export async function previewEpisode(st: Stores, id: string): Promise<{ doc: Doc; episode: EpisodeView } | null> {
-	const doc = await st.cms.findByID(anon, 'episodes', id, { draft: true, overrideAccess: true, depth: 1 }).catch(() => null);
+	const doc = await st.cms.findByID(anon, 'episodes', id, { draft: true, overrideAccess: true, depth: 2 }).catch(() => null);
 	if (!doc) return null;
 	const episode = toEpisode(doc);
 	await ensureDuration(st, doc, episode);
@@ -340,4 +350,31 @@ export function toPlayerEpisode(episode: EpisodeView, show: ShowView): PlayerEpi
 		duration: episode.audio.duration,
 		coverUrl: episode.coverUrl ?? show.artworkUrl
 	};
+}
+
+/** A person by the slug in their page's address. */
+export async function getPerson(st: Stores, slug: string): Promise<PersonView | null> {
+	const result = await st.cms.find(anon, 'people', { where: { slug: { equals: slug } }, limit: 1 }, { depth: 1 });
+	return result.docs[0] ? person(result.docs[0]) : null;
+}
+
+/**
+ * The episodes a person is on, newest first, and how they were credited.
+ * Relationship fields hold lists of ids, which the database cannot be asked
+ * to look inside, so this reads the published episodes without their
+ * related documents and keeps the ones that name the person.
+ */
+export async function listPersonEpisodes(st: Stores, personId: string): Promise<{ episode: EpisodeView; as: 'host' | 'guest' }[]> {
+	const docs = await findAll(st.cms, anon, 'episodes', { sort: '-publishedAt' }, { depth: 0, max: FEED_MAX });
+	const now = Date.now();
+	const ids = (value: unknown) => (Array.isArray(value) ? value.map((v) => (typeof v === 'string' ? v : String((v as Doc)?.id ?? ''))) : []);
+	const out: { episode: EpisodeView; as: 'host' | 'guest' }[] = [];
+	for (const doc of docs) {
+		const as = ids(doc.hosts).includes(personId) ? 'host' : ids(doc.guests).includes(personId) ? 'guest' : null;
+		if (!as) continue;
+		const episode = toEpisode(doc, 'list');
+		if (episode.publishedAt && new Date(episode.publishedAt).getTime() > now) continue;
+		out.push({ episode, as });
+	}
+	return out;
 }

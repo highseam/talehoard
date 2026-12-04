@@ -13,6 +13,8 @@ export interface Mp3Info {
 	sampleRate: number;
 	/** Bitrate of the first frame. For VBR files this is not the average. */
 	bitrateKbps: number;
+	/** 1 for mono, 2 for stereo of any kind. */
+	channels: 1 | 2;
 	/** Offset of the first audio frame: the size of the tag and any padding before it. */
 	audioStart: number;
 	/** 'xing' and 'vbri' are exact; 'cbr-estimate' is size divided by bitrate. */
@@ -181,6 +183,7 @@ export function parseMp3Chunk(chunk: Uint8Array, audioStart: number, totalBytes:
 					return {
 						durationSeconds: (frames * frame.samplesPerFrame) / frame.sampleRate,
 						sampleRate: frame.sampleRate,
+						channels: frame.mono ? 1 : 2,
 						bitrateKbps: frame.bitrateKbps,
 						audioStart: audioStart + i,
 						method: 'xing'
@@ -196,6 +199,7 @@ export function parseMp3Chunk(chunk: Uint8Array, audioStart: number, totalBytes:
 				return {
 					durationSeconds: (frames * frame.samplesPerFrame) / frame.sampleRate,
 					sampleRate: frame.sampleRate,
+					channels: frame.mono ? 1 : 2,
 					bitrateKbps: frame.bitrateKbps,
 					audioStart: audioStart + i,
 					method: 'vbri'
@@ -207,6 +211,7 @@ export function parseMp3Chunk(chunk: Uint8Array, audioStart: number, totalBytes:
 		return {
 			durationSeconds: (audioBytes * 8) / (frame.bitrateKbps * 1000),
 			sampleRate: frame.sampleRate,
+			channels: frame.mono ? 1 : 2,
 			bitrateKbps: frame.bitrateKbps,
 			audioStart: audioStart + i,
 			method: 'cbr-estimate'

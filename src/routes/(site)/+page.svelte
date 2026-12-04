@@ -133,6 +133,27 @@
 		</nav>
 	{/if}
 
+	{#if first && show.hosts.length}
+		<section aria-labelledby="hosts-label" class="hosts">
+			<h2 class="th-label" id="hosts-label">{show.hosts.length === 1 ? 'Your host' : 'Your hosts'}</h2>
+			<ul>
+				{#each show.hosts as host (host.id)}
+					<li>
+						{#if host.photoUrl}
+							<img src={host.photoUrl} alt="" width="96" height="96" loading="lazy" />
+						{/if}
+						<div>
+							<h3>
+								{#if host.slug}<a href="/people/{host.slug}">{host.name}</a>{:else}{host.name}{/if}
+							</h3>
+							{#if host.bio}<p class="th-muted">{host.bio}</p>{/if}
+						</div>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
+
 	{#if first && !latest}
 		<section class="empty">
 			<h2 class="th-display">No episodes yet</h2>
@@ -251,6 +272,40 @@
 	}
 	.pages > :last-child {
 		text-align: right;
+	}
+	.hosts {
+		padding: 44px 0 8px;
+	}
+	.hosts ul {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+		gap: 24px 40px;
+		border-top: 1px solid var(--th-line);
+		padding-top: 24px;
+	}
+	.hosts li {
+		display: flex;
+		gap: 20px;
+		align-items: flex-start;
+	}
+	.hosts img {
+		width: 96px;
+		height: 96px;
+		border-radius: 50%;
+		object-fit: cover;
+		flex-shrink: 0;
+	}
+	.hosts h3 {
+		margin: 6px 0 4px;
+		font-size: var(--th-size-row);
+	}
+	.hosts p {
+		margin: 0;
+		font-size: var(--th-size-small);
+		max-width: 44ch;
 	}
 	.empty {
 		padding: 24px 0 48px;
