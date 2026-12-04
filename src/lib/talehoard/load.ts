@@ -211,6 +211,7 @@ export async function getShow({ cms }: Stores): Promise<ShowView> {
 		artworkUrl: uploadUrl(doc.artwork) ?? remoteUrl(doc.artworkUrl),
 		podcastGuid: text(doc.podcastGuid),
 		locked: doc.locked === true,
+		hidden: doc.hidden === true,
 		moved: doc.moved === true,
 		hosts: people(doc.hosts),
 		transcriptLayout: doc.transcriptLayout === 'tabs' || doc.transcriptLayout === 'page' ? doc.transcriptLayout : 'below',

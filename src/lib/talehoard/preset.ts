@@ -399,6 +399,16 @@ function showGlobal(media: string): GlobalConfig {
 			},
 			{ name: 'copyright', type: 'text', admin: { group: 'Directory listing' } },
 			{
+				name: 'hidden',
+				label: 'Keep this site out of search',
+				type: 'checkbox',
+				admin: {
+					group: 'Directory listing',
+					description:
+						'For a site that is live but not ready. Asks search engines not to list any page, and podcast directories not to list the feed. It does not stop anyone who has the address, and a directory that already lists the show may take a while to drop it.'
+				}
+			},
+			{
 				name: 'locked',
 				label: 'Lock the feed',
 				type: 'checkbox',

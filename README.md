@@ -31,17 +31,17 @@ Built on [highseam](https://highseam.com), which supplies the admin, the databas
 - **Stats prefixes** (OP3, Podtrac and the like) applied to audio links in the feed.
 - **Support links.** Point listeners at wherever the show takes support (Patreon, Ko-fi, Open Collective, your own members page). The first link becomes a Support button on the site, and all of them go in the feed as Podcasting 2.0 funding tags, which some podcast apps show as a button. Talehoard itself takes no payments and holds no member list.
 - **Draft from audio** (optional, uses AI on your own account): a transcript from an episode's MP3, then a suggested title, description and chapters, saved to a draft for you to review. See [Draft from audio](#draft-from-audio).
+- **Live but not listed.** One show setting, "Keep this site out of search", for a site that is up and not ready: every page and the feed ask search engines not to list them, and the feed asks podcast directories the same. See [Deploy](#deploy).
 - **Themes** chosen in show settings, with light, dark or automatic colour scheme and an optional accent colour.
 
 ## Run it locally
 
 ```sh
 pnpm install
-cp .dev.vars.example .dev.vars
 pnpm dev
 ```
 
-Open http://localhost:5173/admin and create the first user.
+Open http://localhost:5173/admin and create the first user. There is nothing to configure first: `.dev.vars.example` lists the optional settings, all of them commented out.
 
 To load the demo show instead (two full episodes of *Nowhere Else to Be*, about 47 minutes each), keep `pnpm dev` running and, in a second terminal:
 
@@ -76,9 +76,16 @@ Not yet run against a real account; these are the intended steps.
 ```sh
 pnpm exec wrangler d1 create talehoard          # paste the id it prints into wrangler.toml
 pnpm exec wrangler r2 bucket create talehoard-media
-pnpm exec wrangler secret put CMS_SECRET        # a long random string
 pnpm run deploy
 ```
+
+Then open `/admin` on the new address and create the first user straight away: until someone does, that page is open to whoever finds it.
+
+**One-click setup.** The repo is laid out for Cloudflare's [Deploy to Cloudflare button](https://developers.cloudflare.com/workers/platform/deploy-buttons/): it reads `wrangler.toml`, creates the database and the bucket in the visitor's own account, and copies the repo into their GitHub. The descriptions it shows beside each resource are in `package.json` under `cloudflare.bindings`. It asks for no secrets. The button itself goes here once the repo is public; it has not been tried yet.
+
+**The session secret looks after itself.** Logins are signed with a secret. Talehoard makes a random one the first time it is needed and keeps it in the site's own database, so a new install never runs on a value that is printed in a README or an example file. To manage it yourself, set `CMS_SECRET` (16 characters or more: `pnpm exec wrangler secret put CMS_SECRET`). A missing, short or well-known value is ignored in favour of the stored one. Changing the secret signs everyone out.
+
+**A site that is live but not ready.** Tick "Keep this site out of search" in Show settings. Every page then carries a `noindex` tag and header, the feed is sent with the same header and with `<itunes:block>`, and `robots.txt` says why crawling is still allowed: a crawler that is turned away never reads the request not to be listed, so a blocked address can still be listed bare. This is a request, not a lock. Anyone with the address can open the site, and a directory that already lists the show can take a while to drop it.
 
 `wrangler.toml` also asks for a Workers AI binding, for [Draft from audio](#draft-from-audio). It needs no setup and costs nothing until someone uses that page. Remove the `[ai]` block if you do not want it.
 
@@ -102,6 +109,7 @@ src/lib/talehoard/      the framework: everything podcast-specific
   uploadClient.ts       ...the browser side: pieces, retries, resume
   uploadServer.ts       ...the server side: R2 multipart, recording the file
   editor.ts             the login-and-origin check for the admin's own endpoints
+  installSecret.ts      the session secret an install makes for itself (see Deploy)
   stats.ts              download counting rules (pure functions, tested)
   statsStore.ts         the counts in D1
   statsTrack.ts         ties the audio route to the two above

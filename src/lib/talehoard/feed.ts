@@ -119,6 +119,8 @@ export function buildFeed(input: FeedInput): string {
 	xml += tag('itunes:author', show.author);
 	xml += tag('itunes:type', 'episodic');
 	xml += tag('itunes:explicit', show.explicit ? 'true' : 'false');
+	// A hidden show asks Apple Podcasts, and the directories that follow its tags, not to list it.
+	if (show.hidden) xml += tag('itunes:block', 'Yes');
 	if (show.ownerEmail) {
 		xml += '\t\t<itunes:owner>\n';
 		xml += tag('itunes:name', show.ownerName ?? show.author, '\t\t\t');

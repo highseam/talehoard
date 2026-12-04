@@ -26,6 +26,7 @@
 </script>
 
 <svelte:head>
+	{#if data.show.hidden}<meta name="robots" content="noindex, nofollow" />{/if}
 	<link rel="alternate" type="application/rss+xml" title={data.show.title} href="/feed.xml" />
 	{#if font}<link rel="preload" as="font" type="font/woff2" href={font} crossorigin="anonymous" />{/if}
 	<!-- The browser's own chrome matches the page on phones. -->

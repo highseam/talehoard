@@ -16,7 +16,8 @@ export const GET: RequestHandler = async ({ locals, platform, url }) => {
 	return new Response(xml, {
 		headers: {
 			'content-type': 'application/rss+xml; charset=utf-8',
-			'cache-control': 'public, max-age=300'
+			'cache-control': 'public, max-age=300',
+			...(show.hidden ? { 'x-robots-tag': 'noindex' } : {})
 		}
 	});
 };

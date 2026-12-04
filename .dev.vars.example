@@ -1,7 +1,11 @@
-# Copy to .dev.vars (gitignored) for wrangler preview / local Workers runtime.
-# Vite dev can use .env instead; both are read as CMS_SECRET.
-# Use a long random value in production (Pages project env var).
-CMS_SECRET=change-me-to-a-long-random-string
+# Copy to .dev.vars (gitignored) for local development. Nothing here is required.
+
+# Optional: the secret that signs login sessions. Left unset, Talehoard makes a
+# random one on first run and keeps it in the site's database, which is what a
+# one-click install gets. Set it only to manage it yourself (16 characters or
+# more; `wrangler secret put CMS_SECRET` in production). Changing it signs
+# everyone out.
+# CMS_SECRET=
 
 # Optional: "Draft from audio" in the admin, through OpenRouter.
 # Without these, that page uses Workers AI, which only works locally under

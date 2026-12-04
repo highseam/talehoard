@@ -43,5 +43,25 @@
 		"@fontsource-variable/instrument-sans": "^5.3.0",
 		"@fontsource-variable/newsreader": "^5.3.0",
 		"highseam": "^1.9.0"
+	},
+	"cloudflare": {
+		"label": "Talehoard",
+		"products": [
+			"Workers",
+			"D1",
+			"R2",
+			"Workers AI"
+		],
+		"bindings": {
+			"DB": {
+				"description": "The site's database: episodes, people, show settings and users. Created empty; Talehoard sets up its own tables on first use."
+			},
+			"BUCKET": {
+				"description": "Where audio and images are stored. It stays private: files are served through the site."
+			},
+			"AI": {
+				"description": "Optional. Used only by **Draft from audio** in the admin, for transcripts and suggested titles, when someone presses the button."
+			}
+		}
 	}
 }

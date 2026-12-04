@@ -92,6 +92,8 @@ export interface ShowView {
 	podcastGuid: string | null;
 	/** The owner asks other hosts not to import this feed. */
 	locked: boolean;
+	/** Live but not for the public yet: search engines and directories are asked to stay away. */
+	hidden: boolean;
 	/** The show moved here from another host: the feed names itself as the new address. */
 	moved: boolean;
 	/** The regular voices, introduced on the home page. */

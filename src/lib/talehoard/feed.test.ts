@@ -15,6 +15,7 @@ const show: ShowView = {
 	artworkUrl: '/media/cover.png',
 	podcastGuid: null,
 	locked: false,
+	hidden: false,
 	moved: false,
 	hosts: [],
 	transcriptLayout: 'below',
@@ -133,6 +134,13 @@ describe('a show that has moved here', () => {
 			'<itunes:new-feed-url>https://example.com/feed.xml</itunes:new-feed-url>'
 		);
 		expect(buildFeed({ ...base, episodes: [] })).not.toContain('new-feed-url');
+	});
+});
+
+describe('a hidden show', () => {
+	it('asks directories not to list it, and says nothing otherwise', () => {
+		expect(buildFeed({ ...base, show: { ...show, hidden: true }, episodes: [] })).toContain('<itunes:block>Yes</itunes:block>');
+		expect(buildFeed({ ...base, episodes: [] })).not.toContain('itunes:block');
 	});
 });
 
