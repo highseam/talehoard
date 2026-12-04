@@ -22,6 +22,7 @@ Built on [highseam](https://highseam.com), which supplies the admin, the databas
 - **Click-to-load embeds** for YouTube, Vimeo, Spotify and Apple Podcasts. Nothing loads from them until the visitor asks.
 - **Download stats** at `/admin/stats`: per day, per episode, by app and by country, counted by the site itself and stored in its own D1 database. See [Download stats](#download-stats).
 - **Stats prefixes** (OP3, Podtrac and the like) applied to audio links in the feed.
+- **Support links.** Point listeners at wherever the show takes support (Patreon, Ko-fi, Open Collective, your own members page). The first link becomes a Support button on the site, and all of them go in the feed as Podcasting 2.0 funding tags, which some podcast apps show as a button. Talehoard itself takes no payments and holds no member list.
 - **Draft from audio** (optional, uses AI on your own account): a transcript from an episode's MP3, then a suggested title, description and chapters, saved to a draft for you to review. See [Draft from audio](#draft-from-audio).
 - **Themes** chosen in show settings, with light, dark or automatic colour scheme and an optional accent colour.
 
@@ -80,6 +81,7 @@ src/lib/talehoard/      the framework: everything podcast-specific
   mp3.ts                duration from the file header
   ai/                   Draft from audio: MP3 pieces, the two AI suppliers,
                         transcript shaping, the suggestion prompt and its checks
+  support.ts            support links: checks, default button text
   stats.ts              download counting rules (pure functions, tested)
   statsStore.ts         the counts in D1
   statsTrack.ts         ties the audio route to the two above

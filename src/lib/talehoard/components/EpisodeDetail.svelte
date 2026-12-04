@@ -133,6 +133,17 @@
 				</section>
 			{/if}
 
+			{#if show.support.length}
+				<section aria-labelledby="support-title">
+					<h2 class="th-label" id="support-title">Support the show</h2>
+					<ul class="support">
+						{#each show.support as link, index (link.url)}
+							<li><a class:th-button={index === 0} href={link.url} rel="noopener">{link.label}</a></li>
+						{/each}
+					</ul>
+				</section>
+			{/if}
+
 			{#if playable}
 				<section aria-labelledby="share-title">
 					<h2 class="th-label" id="share-title">Embed this episode</h2>
@@ -147,6 +158,15 @@
 </article>
 
 <style>
+	.support {
+		display: grid;
+		gap: 10px;
+		justify-items: start;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		font-size: var(--th-size-small);
+	}
 	.episode {
 		padding-top: 28px;
 	}

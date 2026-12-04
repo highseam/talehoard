@@ -135,6 +135,10 @@ export function buildFeed(input: FeedInput): string {
 			: `\t\t<itunes:category text="${escapeXml(main)}"/>\n`;
 	}
 	xml += '\t\t<podcast:locked>no</podcast:locked>\n';
+	// Podcasting 2.0 funding links. Apps that know the tag show a support button.
+	for (const link of show.support) {
+		xml += `\t\t<podcast:funding url="${escapeXml(link.url)}">${escapeXml(link.label)}</podcast:funding>\n`;
+	}
 	for (const episode of episodes) xml += item(episode, input);
 	xml += '\t</channel>\n</rss>\n';
 	return xml;

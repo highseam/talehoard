@@ -14,6 +14,7 @@ const show: ShowView = {
 	copyright: null,
 	artworkUrl: '/media/cover.png',
 	links: [],
+	support: [],
 	trackingPrefixes: [],
 	theme: 'signal',
 	scheme: 'auto',
@@ -140,6 +141,24 @@ describe('buildFeed', () => {
 		expect(xml).not.toContain('External');
 		expect(xml).not.toContain('No audio');
 		expect(xml).not.toContain('Future');
+	});
+
+	it('lists support links as funding tags on the channel', () => {
+		const xml = buildFeed({
+			...base,
+			show: {
+				...show,
+				support: [
+					{ url: 'https://www.patreon.com/show?a=1&b=2', label: 'Join & support' },
+					{ url: 'https://ko-fi.com/show', label: 'Support on Ko-fi' }
+				]
+			},
+			episodes: [episode()]
+		});
+		expect(xml).toContain('<podcast:funding url="https://www.patreon.com/show?a=1&amp;b=2">Join &amp; support</podcast:funding>');
+		expect(xml).toContain('<podcast:funding url="https://ko-fi.com/show">Support on Ko-fi</podcast:funding>');
+		expect(xml.indexOf('podcast:funding')).toBeLessThan(xml.indexOf('<item>'));
+		expect(buildFeed({ ...base, episodes: [episode()] })).not.toContain('podcast:funding');
 	});
 
 	it('orders items newest first', () => {

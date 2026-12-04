@@ -188,6 +188,10 @@
 	font-size: var(--th-size-small);
 	font-weight: 600;
 }
+/* A button can be a link. It keeps the look of a button, not the underline of a link. */
+.th-site a.th-button {
+	text-decoration-line: none;
+}
 .th-button:hover {
 	background: var(--th-ink);
 	color: var(--th-bg);

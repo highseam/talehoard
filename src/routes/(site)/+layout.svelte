@@ -44,7 +44,10 @@
 			<a class="brand" href="/">{data.show.title}</a>
 			<nav aria-label="Site">
 				<a href="/">Episodes</a>
-				<a href="/feed.xml">RSS</a>
+				<a class="rss" href="/feed.xml">RSS</a>
+				{#if data.show.support[0]}
+					<a href={data.show.support[0].url} rel="noopener" title={data.show.support[0].label}>Support</a>
+				{/if}
 			</nav>
 		</div>
 	</header>
@@ -118,6 +121,13 @@
 	.brand:hover,
 	nav a:hover {
 		text-decoration: underline;
+	}
+	/* On a phone three links crowd the show's name. The feed is also linked
+	   from the home page and the footer, so it is the one to give way. */
+	@media (max-width: 480px) {
+		nav a.rss {
+			display: none;
+		}
 	}
 	.site-footer {
 		margin-top: 96px;

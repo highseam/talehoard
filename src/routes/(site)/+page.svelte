@@ -52,6 +52,11 @@
 				{/each}
 				<a href="/feed.xml">any podcast app (RSS)</a>
 			</p>
+			{#if show.support[0]}
+				<p class="back">
+					<a class="th-button" href={show.support[0].url} rel="noopener">{show.support[0].label}</a>
+				</p>
+			{/if}
 		</div>
 	</section>
 
@@ -99,6 +104,9 @@
 </div>
 
 <style>
+	.back {
+		margin: 20px 0 0;
+	}
 	.hero {
 		padding: 56px 0 64px;
 	}

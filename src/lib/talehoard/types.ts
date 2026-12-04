@@ -1,4 +1,5 @@
 /** View models: what the feed and the pages work with, independent of the CMS documents. */
+import type { SupportLink } from './support';
 import type { SchemeName, ThemeName } from './themes';
 import type { TranscriptSegment } from './transcript';
 
@@ -81,6 +82,8 @@ export interface ShowView {
 	copyright: string | null;
 	artworkUrl: string | null;
 	links: ListenLink[];
+	/** Where listeners can back the show. The first is the main one. */
+	support: SupportLink[];
 	/** Analytics prefixes applied to enclosure URLs in the feed, in order. */
 	trackingPrefixes: string[];
 	theme: ThemeName;

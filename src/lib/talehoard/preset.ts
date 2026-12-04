@@ -5,6 +5,7 @@
  * and embed providers to whatever config it is given. Routes (feed, audio,
  * pages) are not something a plugin can add; those live under src/routes.
  */
+import { SUPPORT_LABEL_MAX, supportUrl } from './support';
 import type {
 	AccessFn,
 	CMSConfig,
@@ -102,6 +103,10 @@ export function slugify(input: string): string {
 type Check = (value: unknown) => true | string;
 const empty = (value: unknown) => value === null || value === undefined || value === '';
 const isUrl: Check = (value) => empty(value) || /^https?:\/\/\S+$/i.test(String(value)) || 'Use a full web address starting with https://';
+const isSupportUrl: Check = (value) =>
+	empty(value) || supportUrl(value) !== null || 'Use a full web address starting with https://';
+const isSupportLabel: Check = (value) =>
+	empty(value) || String(value).trim().length <= SUPPORT_LABEL_MAX || `Keep this under ${SUPPORT_LABEL_MAX} characters. Podcast apps cut anything longer.`;
 const isSlug: Check = (value) =>
 	empty(value) || /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(String(value)) || 'Use lowercase letters, numbers and hyphens, like the-crowd';
 const isTime: Check = (value) => empty(value) || parseTime(String(value)) !== null || 'Use a time like 12:30 or 1:02:03';
@@ -350,6 +355,26 @@ function showGlobal(media: string): GlobalConfig {
 				}
 			},
 			{ name: 'links', label: 'Subscribe links', type: 'array', fields: linkFields, admin: { group: 'Subscribe & stats' } },
+			{
+				name: 'support',
+				label: 'Support links',
+				type: 'array',
+				admin: {
+					group: 'Support',
+					description:
+						'Where listeners can back the show: Patreon, Ko-fi, Open Collective, your own members page, anywhere with a web address. The first one becomes the Support button on your site. All of them go in the feed, where some podcast apps show a support button. Leave the button text empty and it names the place, like “Support on Patreon”.'
+				},
+				fields: [
+					{ name: 'url', label: 'Web address', type: 'text', required: true, validate: isSupportUrl, admin: { placeholder: 'https://' } },
+					{
+						name: 'label',
+						label: 'Button text',
+						type: 'text',
+						validate: isSupportLabel,
+						admin: { placeholder: 'Support the show' }
+					}
+				]
+			},
 			{
 				name: 'trackingPrefixes',
 				label: 'Stats prefixes',
