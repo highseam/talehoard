@@ -167,10 +167,7 @@ async function main() {
 			transcript,
 			notes: [
 				{ type: 'p', html: episode.excerpt },
-				{
-					type: 'p',
-					html: 'The voices in this episode are synthetic, and the transcript timestamps are estimated from the script.'
-				}
+				...(demo.episodeNote ? [{ type: 'p', html: demo.episodeNote }] : [])
 			]
 		});
 		console.log(`Episode ${episode.number}: ${episode.title}`);

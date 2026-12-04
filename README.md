@@ -40,13 +40,19 @@ pnpm dev
 
 Open http://localhost:5173/admin and create the first user.
 
-To load the demo show instead (four episodes of *Nowhere Else to Be*), keep `pnpm dev` running and, in a second terminal:
+To load the demo show instead (two full episodes of *Nowhere Else to Be*, about 47 minutes each), keep `pnpm dev` running and, in a second terminal:
 
 ```sh
 pnpm seed --audio ~/code/podcast-gen/out
 ```
 
-The demo's audio is not in git. `--audio` points at the folder that holds the files named in `demo/nowhere-else-to-be/show.json`. The seed signs in as `admin@example.com` / `talehoard-demo`, creating that user if the site has none.
+The demo's audio is not in git. `--audio` points at the folder that holds the files named in `demo/nowhere-else-to-be/show.json` (`early-ned.mp3` and `the-campfire-problem-45.mp3`). The seed signs in as `admin@example.com` / `talehoard-demo`, creating that user if the site has none. It only seeds an empty site: to replace an older demo, stop the dev server, delete `.wrangler/state`, start it again and seed.
+
+The demo's transcripts and chapters carry the times at which each line is really spoken, read from the render. After re-rendering an episode, rebuild them and seed again:
+
+```sh
+pnpm demo:transcripts --gen ~/code/podcast-gen --scripts ~/Documents/Vault/Nowhere-Else-To-Be/Scripts
+```
 
 Local data lives in `.wrangler/state` (a simulated D1 and R2). Delete that folder to start again.
 

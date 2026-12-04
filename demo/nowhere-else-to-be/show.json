@@ -1,8 +1,8 @@
 {
-	"note": "Demo content for Talehoard. Voices are synthetic (podcast-gen). Audio files are not in git: point the seed script at the folder that holds them.",
+	"note": "Demo content for Talehoard. Voices are synthetic (podcast-gen). Audio files are not in git: point the seed script at the folder that holds them. Transcripts and chapters are built from the render by scripts/demo-transcripts.mjs.",
 	"show": {
 		"title": "Nowhere Else to Be",
-		"description": "Maya and Alex take one idea and argue it out until one of them gives ground. A demo show for Talehoard: the voices are synthetic.",
+		"description": "Maya and Alex take one idea and argue it out until one of them gives ground. Maya has the notes; Alex has a cup of tea and a strong feeling. A demo show for Talehoard: the voices are synthetic.",
 		"author": "Maya and Alex",
 		"ownerName": "Nowhere Else to Be",
 		"ownerEmail": "hello@example.com",
@@ -29,71 +29,83 @@
 	],
 	"episodes": [
 		{
-			"title": "The Campfire Problem, part 1: The belt and the gap",
-			"slug": "the-belt-and-the-gap",
+			"title": "Early Ned",
+			"slug": "early-ned",
 			"number": 1,
-			"publishedAt": "2026-11-05T19:00:00.000Z",
-			"audio": "campfire-part-1.mp3",
-			"transcript": "part-1.transcript.txt",
-			"excerpt": "Alex misses the nights when everyone watched the same thing. Maya asks who everyone was. A boxing belt, three TV networks, and all the things the one big audience ignored.",
-			"topics": ["Shared culture", "Boxing", "Television"],
-			"chapters": [
-				{ "start": "0:00", "title": "Everyone you know" },
-				{ "start": "0:43", "title": "Dad's favourite story" },
-				{ "start": "1:47", "title": "What a belt is worth" },
-				{ "start": "4:07", "title": "In defence of the one big audience" },
-				{ "start": "6:05", "title": "The Bronx, 1983" }
-			]
-		},
-		{
-			"title": "The Campfire Problem, part 2: The man with the hair",
-			"slug": "the-man-with-the-hair",
-			"number": 2,
-			"publishedAt": "2026-11-12T19:00:00.000Z",
-			"audio": "campfire-part-2.mp3",
-			"transcript": "part-2.transcript.txt",
-			"excerpt": "Don King and the Rumble in the Jungle. Maya argues the shared moment was something sold to advertisers, and Alex works out that his side of the argument was a sales pitch.",
-			"topics": ["Shared culture", "Boxing", "Advertising"],
-			"chapters": [
-				{ "start": "0:00", "title": "The Rumble in the Jungle" },
-				{ "start": "0:36", "title": "Don King's record" },
-				{ "start": "1:53", "title": "Twenty-two million change the channel" },
-				{ "start": "3:36", "title": "Alex has one first-hand" },
-				{ "start": "4:41", "title": "A sales pitch" }
-			]
-		},
-		{
-			"title": "The Campfire Problem, part 3: Two in the morning",
-			"slug": "two-in-the-morning",
-			"number": 3,
-			"publishedAt": "2026-11-19T19:00:00.000Z",
-			"audio": "campfire-part-3.mp3",
-			"transcript": "part-3.transcript.txt",
-			"excerpt": "Alex was eleven for the 2001 Wimbledon final, and his dad is Croatian. Maya points out which fire he was sitting at: the small one, in a lounge room, with a handful of people.",
-			"topics": ["Shared culture", "Tennis", "Family"],
-			"chapters": [
-				{ "start": "0:00", "title": "Eleven" },
-				{ "start": "0:23", "title": "Goran" },
-				{ "start": "2:11", "title": "Nine seven in the fifth" },
-				{ "start": "3:50", "title": "The brain-scan work" },
-				{ "start": "4:55", "title": "The small fire" }
-			]
-		},
-		{
-			"title": "The Campfire Problem, part 4: The crowd",
-			"slug": "the-crowd",
-			"number": 4,
 			"publishedAt": "2026-11-26T19:00:00.000Z",
-			"audio": "campfire-part-4.mp3",
-			"transcript": "part-4.transcript.txt",
-			"excerpt": "Maya has argued against Ali all night, and now she reads out his record. Alex can't get past one thing: it was a sales pitch, and it worked anyway.",
-			"topics": ["Shared culture", "Boxing"],
+			"audio": "early-ned.mp3",
+			"transcript": "early-ned.transcript.txt",
+			"excerpt": "Alex is cross about a second Simpsons movie, and about what the show did to Ned Flanders. Maya tries an older case on him: Socrates, who never wrote a word down, so everything we have of him was written by somebody else. A puppet, the hand inside it, a cup of hemlock, and the question of what the rooster was for.",
+			"topics": [
+				"Flanderisation",
+				"Socrates",
+				"The Simpsons"
+			],
+			"render": {
+				"parts": "early-ned.parts.json",
+				"spans": "early-ned",
+				"script": "Episode 1 - Early Ned.md"
+			},
 			"chapters": [
-				{ "start": "0:00", "title": "Ali" },
-				{ "start": "0:32", "title": "Fifty-six and five" },
-				{ "start": "2:11", "title": "The argument is the point" },
-				{ "start": "3:27", "title": "It worked anyway" }
+				{
+					"start": "0:00",
+					"title": "Early Ned"
+				},
+				{
+					"start": "9:12",
+					"title": "The dummy"
+				},
+				{
+					"start": "18:26",
+					"title": "Ten in ninety-nine"
+				},
+				{
+					"start": "26:17",
+					"title": "The doctor on the train"
+				},
+				{
+					"start": "37:35",
+					"title": "The rooster"
+				}
+			]
+		},
+		{
+			"title": "The Campfire Problem",
+			"slug": "the-campfire-problem",
+			"number": 2,
+			"publishedAt": "2026-12-03T19:00:00.000Z",
+			"audio": "the-campfire-problem-45.mp3",
+			"transcript": "the-campfire-problem.transcript.txt",
+			"excerpt": "Alex misses the nights when everyone watched the same thing. Maya asks who everyone was. A heavyweight belt in a rubbish bin, Don King, a Wimbledon final at two in the morning, and Muhammad Ali's record: was the one big audience ever more than a sales pitch, and does it matter that it worked anyway?",
+			"topics": [
+				"Shared culture",
+				"Boxing",
+				"Television"
+			],
+			"render": {
+				"parts": "the-campfire-problem-45.parts.json",
+				"spans": "campfire",
+				"script": "Episode 2 - The Campfire Problem.md"
+			},
+			"chapters": [
+				{
+					"start": "0:00",
+					"title": "The belt and the gap"
+				},
+				{
+					"start": "17:02",
+					"title": "The man with the hair"
+				},
+				{
+					"start": "29:22",
+					"title": "Two in the morning"
+				},
+				{
+					"start": "37:58",
+					"title": "The crowd"
+				}
 			]
 		}
-	]
+	],
+	"episodeNote": "The voices in this episode are synthetic. The times in the transcript are the ones at which each line is spoken in this recording."
 }
