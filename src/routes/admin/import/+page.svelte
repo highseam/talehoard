@@ -174,7 +174,14 @@
 </svelte:head>
 
 <div class="max-w-3xl">
-	<h1 class="text-2xl font-semibold tracking-tight">Import a show</h1>
+	<div class="flex flex-wrap items-baseline justify-between gap-3">
+		<h1 class="text-2xl font-semibold tracking-tight">Import a show</h1>
+		{#if data.importedFrom}
+			<a href="/admin/import/move" class="text-sm font-medium underline decoration-(--color-border) underline-offset-4 hover:decoration-(--color-fg)">
+				Move the audio here
+			</a>
+		{/if}
+	</div>
 	<p class="mt-2 max-w-prose text-sm text-(--color-muted)">
 		Bring a podcast in from its RSS feed: the show's details and every episode, with its notes, release date, chapters
 		and credits. The audio stays where it is for now, so nothing changes for anyone already listening. Episodes
@@ -408,8 +415,8 @@
 					<button type="button" class={primary} onclick={() => run(false)}>Carry on</button>
 				{:else}
 					<a class={primary} href="/" target="_blank" rel="noopener">View the site</a>
+					<a class={secondary} href="/admin/import/move">Move the audio here</a>
 					<a class={secondary} href="/admin/episodes">See the episodes</a>
-					<a class={secondary} href="/admin/globals/show">Show settings</a>
 				{/if}
 			</div>
 
@@ -438,7 +445,7 @@
 						</li>
 						<li>
 							Each episode kept its ID and release date, so when you do move, apps will see the same episodes and not
-							new ones.
+							new ones. <a href="/admin/import/move" class="underline decoration-(--color-border) underline-offset-4 hover:decoration-(--color-fg)">Moving is the next step</a>, whenever you are ready.
 						</li>
 					</ul>
 				</div>

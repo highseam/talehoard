@@ -237,18 +237,36 @@ export async function importShow(
 		}
 	}
 
-	if (Object.keys(next).length) {
-		// The whole document goes back, not only what changed: highseam 1.8.1
-		// resets fields that have a default when a global is saved in part.
-		const { id: _id, createdAt: _c, updatedAt: _u, globalType: _g, ...saved } = current as Record<string, unknown>;
-		try {
-			await cms.updateGlobal({ user }, 'show', { ...saved, ...next });
-		} catch (err) {
-			if (err instanceof ValidationError || err instanceof APIError) error(400, err.message);
-			throw err;
-		}
-	}
+	if (Object.keys(next).length) await saveShow(event, next);
 	return { changed, artwork };
+}
+
+/**
+ * Save changes to show settings.
+ *
+ * Two things about highseam 1.8.1 shape this. A global saved in part has
+ * its defaulted fields reset, so the whole document goes back, not only
+ * what changed. And a global is read with its uploads filled in (the
+ * artwork arrives as a document, whatever depth is asked for) but must be
+ * saved with their ids, so those are turned back into ids on the way.
+ */
+export async function saveShow(event: RequestEvent, changes: Record<string, unknown>): Promise<Doc> {
+	const { cms, user } = event.locals;
+	const current = await cms.findGlobal({ user }, 'show', { depth: 0 });
+	const { id: _id, createdAt: _c, updatedAt: _u, globalType: _g, ...saved } = current as Record<string, unknown>;
+	for (const [key, value] of Object.entries(saved)) {
+		if (value && typeof value === 'object' && !Array.isArray(value) && typeof (value as Doc).id === 'string') saved[key] = (value as Doc).id;
+	}
+	try {
+		return await cms.updateGlobal({ user }, 'show', { ...saved, ...changes });
+	} catch (err) {
+		if (err instanceof ValidationError) {
+			const details = Object.entries(err.errors ?? {}).map(([field, problem]) => `${field}: ${problem}`);
+			error(400, details.length ? `Show settings could not be saved (${details.join('; ')}).` : err.message);
+		}
+		if (err instanceof APIError) error(400, err.message);
+		throw err;
+	}
 }
 
 // --- Episodes ---------------------------------------------------------------

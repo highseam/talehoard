@@ -15,6 +15,7 @@ const show: ShowView = {
 	artworkUrl: '/media/cover.png',
 	podcastGuid: null,
 	locked: false,
+	moved: false,
 	links: [],
 	support: [],
 	trackingPrefixes: [],
@@ -121,6 +122,15 @@ describe('audio at another host', () => {
 		const id = '29cdca4a-32d8-56ba-b48b-09a011c5daa9';
 		expect(buildFeed({ ...base, show: { ...show, podcastGuid: id }, episodes: [] })).toContain(`<podcast:guid>${id}</podcast:guid>`);
 		expect(buildFeed({ ...base, episodes: [] })).not.toContain('podcast:guid');
+	});
+});
+
+describe('a show that has moved here', () => {
+	it('names this feed as its new address, and only when told to', () => {
+		expect(buildFeed({ ...base, show: { ...show, moved: true }, episodes: [] })).toContain(
+			'<itunes:new-feed-url>https://example.com/feed.xml</itunes:new-feed-url>'
+		);
+		expect(buildFeed({ ...base, episodes: [] })).not.toContain('new-feed-url');
 	});
 });
 

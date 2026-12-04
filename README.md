@@ -13,6 +13,7 @@ Built on [highseam](https://highseam.com), which supplies the admin, the databas
 - **Plain-language validation** on times, web addresses, slugs, language codes and colours.
 - **Two kinds of episode.** Hosted episodes carry your own audio and appear in your feed. External ones are appearances on someone else's show: an embed and listen links, kept out of your feed.
 - **Import from a feed.** Give `/admin/import` the RSS address of a show at another host and it brings across the show's details and every episode, with notes, release dates, chapters, credits and (where the feed links them) transcripts. Audio stays at the old host until you move it, so the site works the moment the import ends. See [Import a show](#import-a-show).
+- **Move a show here.** One button copies every imported episode's audio (and cover) from the old host into your own storage, a few at a time, and can be stopped and carried on. Then a short checklist sends listeners over: the address to give the old host, a check that its redirect has taken, and the two feed settings that finish the job. See [Move a show here](#move-a-show-here).
 - **RSS feed** at `/feed.xml`, with the iTunes tags directories require and the Podcasting 2.0 tags for transcripts, chapters, people, funding, the show's permanent ID and the feed lock. It lists every published episode, however many there are.
 - **An archive.** The home page shows the newest fifty episodes; older ones are on numbered pages behind it.
 - **Audio streaming** at `/audio/<key>`, straight from R2 with HTTP range support, so apps can seek and resume. No public bucket or custom domain needed.
@@ -188,11 +189,32 @@ What it is careful about:
 
 Limits worth knowing:
 
-- Moving the audio itself into R2, and pointing the old feed at the new one, are not built. Until they are, this is a website and a second feed for a show hosted elsewhere, or the first half of a move.
-- Only the show's own artwork is copied. Episode covers stay at their old addresses.
-- "Draft from audio" works on files stored here, so not yet on imported episodes.
+- Import alone gives a website and a second feed for a show still hosted elsewhere. Moving is the next step, below.
+- Only the show's own artwork is copied by the import. Episode covers come across with the audio, in the move.
+- "Draft from audio" works on files stored here, so on an imported episode only once it has been moved.
 - Roles other than host and guest are not credited. JSON and HTML transcripts are not read.
 - A feed's stated file size is passed on as given, and some hosts state none; the feed here then says `length="0"`, as theirs did.
+
+## Move a show here
+
+`/admin/import/move` finishes what import starts. It has two steps, and the first can be done days before the second.
+
+**1. Bring the audio here.** It lists the episodes that still play from another host and copies them over, three at a time. For each, the Worker fetches the file from the address the old feed gave (following its stats redirects), passes it to R2 in pieces as it arrives, checks it is audio and not an error page, and only then points the episode at the copy. Covers come too, if you leave that ticked.
+
+- Stop whenever you like; closing the page only pauses it. What has moved stays moved, and the button carries on with the rest.
+- An episode that fails (the old host answers 404, or a sign-in page) is listed with the reason and keeps playing from where it was.
+- Drafts are respected: a move never publishes anything, and an episode with an open draft keeps its edits.
+- Nothing is deleted at the old host. The old address stays on the episode as a record, and is used again only if the file here is removed.
+- From then on the episode's downloads are counted here, the feed lists the file here (with your own stats prefixes, if any), and "Draft from audio" works on it.
+
+**2. Send listeners here.** Podcast apps follow the old feed until it redirects. That switch is at the old host, so the page gives you the address to paste there, then checks the old address for you and says what it found: a permanent redirect to this feed, a temporary one (which apps ignore), a redirect somewhere else, or nothing yet. Two buttons finish it: one adds `itunes:new-feed-url` to the feed here, which Apple Podcasts asks for alongside the redirect (keep both at least four weeks), and one locks the feed.
+
+Limits worth knowing:
+
+- **The copy is whatever the old address serves today.** A host that inserts adverts as a file is downloaded will have inserted them into the copy. Switch that off there before moving, or upload your own originals to those episodes afterwards.
+- The move runs from an open browser tab, one request per episode. A long back catalogue takes a while: the time is the old host's download speed, three files at a time.
+- Each fetch looks like a download to the old host and may be counted as one there.
+- Files up to 2 GB. Lengths are read from MP3s; other formats keep the length the old feed stated.
 
 ## Themes
 
@@ -229,7 +251,7 @@ A pasted WebVTT file works too. Lines with timestamps become clickable on the ep
 - **Large files from inside an episode.** The file picker on the episode form still uses the ordinary upload, which tops out around 95 MB. Bigger files go up under Audio first and are then chosen in the episode.
 - **Packaging.** This repo is the framework and its demo in one. The `talehoard` npm package, the `create-talehoard` scaffolder and the starter repo for the Deploy button come after this slice is agreed.
 - **First-run wizard** and setup checklist.
-- **Finishing a move.** Import brings a show's words and points at its audio. Copying the audio (and episode covers) into R2, and the redirect from the old feed, are next.
+- **A move that runs without the page open**, and a scheduled re-import for a show that stays at its old host.
 - **Sitemap**, people and topic pages.
 - **M4A durations.** MP3 is read automatically; other formats show no duration yet.
 - **More from the AI step.** Speaker names, formats other than MP3, running without the page open, and show notes.

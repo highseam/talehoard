@@ -378,6 +378,16 @@ function showGlobal(media: string): GlobalConfig {
 				}
 			},
 			{
+				name: 'moved',
+				label: 'Tell apps the show has moved here',
+				type: 'checkbox',
+				admin: {
+					group: 'Directory listing',
+					description:
+						'For a show that used to live at another host. Adds this feed\'s address to the feed as its new home (itunes:new-feed-url), beside the redirect set at the old host. Apple asks for both to stay for at least four weeks.'
+				}
+			},
+			{
 				name: 'podcastGuid',
 				label: 'Show ID',
 				type: 'text',

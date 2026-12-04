@@ -91,6 +91,8 @@ export interface ShowView {
 	podcastGuid: string | null;
 	/** The owner asks other hosts not to import this feed. */
 	locked: boolean;
+	/** The show moved here from another host: the feed names itself as the new address. */
+	moved: boolean;
 	links: ListenLink[];
 	/** Where listeners can back the show. The first is the main one. */
 	support: SupportLink[];

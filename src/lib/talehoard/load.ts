@@ -119,24 +119,27 @@ function remoteUrl(value: unknown): string | null {
 function audio(episode: Doc): AudioView | null {
 	const doc = asDoc(episode.audio);
 	const key = storageKey(doc);
+	// The length an old feed stated. It also serves a file moved here whose own
+	// length cannot be read from its header (anything but MP3, for now).
+	const stated = numeric(episode.audioDuration);
+	const duration = stated !== null && stated > 0 ? stated : null;
 	if (doc && key) {
 		return {
 			path: `/audio/${key}`,
 			remote: false,
 			bytes: Number(doc.filesize) || 0,
 			mimeType: text(doc.mimeType) ?? 'audio/mpeg',
-			duration: typeof doc.duration === 'number' && doc.duration > 0 ? doc.duration : null
+			duration: typeof doc.duration === 'number' && doc.duration > 0 ? doc.duration : duration
 		};
 	}
 	const address = remoteUrl(episode.audioUrl);
 	if (!address) return null;
-	const duration = numeric(episode.audioDuration);
 	return {
 		path: address,
 		remote: true,
 		bytes: Math.max(0, Math.round(numeric(episode.audioBytes) ?? 0)),
 		mimeType: text(episode.audioType) ?? 'audio/mpeg',
-		duration: duration !== null && duration > 0 ? duration : null
+		duration
 	};
 }
 
@@ -201,6 +204,7 @@ export async function getShow({ cms }: Stores): Promise<ShowView> {
 		artworkUrl: uploadUrl(doc.artwork) ?? remoteUrl(doc.artworkUrl),
 		podcastGuid: text(doc.podcastGuid),
 		locked: doc.locked === true,
+		moved: doc.moved === true,
 		links: links(doc.links),
 		support: supportLinks(doc.support),
 		trackingPrefixes: prefixes.map((row) => text(row?.prefix)).filter((p): p is string => p !== null),

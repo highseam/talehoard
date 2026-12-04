@@ -114,6 +114,8 @@ export function buildFeed(input: FeedInput): string {
 	xml += tag('copyright', show.copyright);
 	xml += tag('lastBuildDate', (episodes[0]?.publishedAt ? new Date(episodes[0].publishedAt) : now).toUTCString());
 	xml += tag('generator', 'Talehoard');
+	// After a move: the old feed redirects here, and this tells Apple Podcasts the same thing from this end.
+	if (show.moved) xml += tag('itunes:new-feed-url', feedUrl);
 	xml += tag('itunes:author', show.author);
 	xml += tag('itunes:type', 'episodic');
 	xml += tag('itunes:explicit', show.explicit ? 'true' : 'false');
