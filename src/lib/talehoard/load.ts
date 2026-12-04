@@ -9,7 +9,7 @@ import { rangeReader } from './audio';
 import { probeMp3 } from './mp3';
 import { supportLinks } from './support';
 import { parseHex, schemeName, themeName } from './themes';
-import { parseTime } from './time';
+import { parseTime, releaseInstant, validZone } from './time';
 import { parseTranscript } from './transcript';
 import { chaptersFromText } from './chapters';
 import { smartQuotes } from './typeset';
@@ -30,11 +30,21 @@ const system = { overrideAccess: true };
 export interface Stores {
 	cms: CMS;
 	bucket?: R2Bucket;
+	/** The request these belong to (its `locals`), so the show is read once per request. */
+	scope?: object;
 }
 
 /** `locals` and `platform` from a SvelteKit event → what the helpers need. */
 export function stores(locals: App.Locals, platform: App.Platform | undefined): Stores {
-	return { cms: locals.cms, bucket: platform?.env?.BUCKET };
+	return { cms: locals.cms, bucket: platform?.env?.BUCKET, scope: locals };
+}
+
+/** The show, read once per request: every episode needs its time zone and its regular hosts. */
+const shows = new WeakMap<object, Promise<ShowView>>();
+
+/** Forget the remembered show, after saving it within the same request. */
+export function forgetShow(scope: object): void {
+	shows.delete(scope);
 }
 
 function text(value: unknown): string | null {
@@ -161,10 +171,16 @@ const TIMED_LINE = /^\s*\[?\d{1,2}:\d{2}|-->/m;
  * notes are left out: a home page or a 500-episode feed should not parse and
  * carry every transcript just to print titles.
  */
-export function toEpisode(doc: Doc, mode: 'full' | 'list' = 'full'): EpisodeView {
+/** What an episode takes from its show: the zone its release date is read in, and the regular hosts. */
+export type ShowContext = Pick<ShowView, 'timeZone' | 'hosts'>;
+
+export function toEpisode(doc: Doc, mode: 'full' | 'list' = 'full', show?: ShowContext): EpisodeView {
 	const rawTranscript = text(doc.transcript);
-	// The episode's own people, by name, so "Maya Define everyone I know." is read as Maya speaking.
-	const speakers = [...people(doc.hosts), ...people(doc.guests)].map((person) => person.name);
+	// An episode that names no hosts has the show's regular ones.
+	const named = people(doc.hosts);
+	const hosts = named.length ? named : (show?.hosts ?? []);
+	// The episode's people, by name, so "Maya Define everyone I know." is read as Maya speaking.
+	const speakers = [...hosts, ...people(doc.guests)].map((person) => person.name);
 	const transcript =
 		mode === 'full'
 			? parseTranscript(rawTranscript, { speakers }).map((segment) => ({ ...segment, text: smartQuotes(segment.text) }))
@@ -177,7 +193,7 @@ export function toEpisode(doc: Doc, mode: 'full' | 'list' = 'full'): EpisodeView
 		number: numeric(doc.number),
 		season: numeric(doc.season),
 		episodeType: doc.episodeType === 'trailer' || doc.episodeType === 'bonus' ? doc.episodeType : 'full',
-		publishedAt: text(doc.publishedAt),
+		publishedAt: releaseInstant(text(doc.publishedAt), show?.timeZone),
 		excerpt: display(doc.excerpt),
 		explicit: doc.explicit === true,
 		guid: text(doc.guid) ?? String(doc.id),
@@ -185,7 +201,7 @@ export function toEpisode(doc: Doc, mode: 'full' | 'list' = 'full'): EpisodeView
 		coverUrl: uploadUrl(doc.cover) ?? remoteUrl(doc.coverUrl),
 		embed: embed(doc.embed),
 		listenLinks: links(doc.listenLinks),
-		hosts: people(doc.hosts),
+		hosts,
 		guests: people(doc.guests),
 		topics: Array.isArray(doc.topics) ? doc.topics.filter((t): t is string => typeof t === 'string') : [],
 		chapters: chapters(doc.chapters, doc.chaptersText),
@@ -198,9 +214,22 @@ export function toEpisode(doc: Doc, mode: 'full' | 'list' = 'full'): EpisodeView
 	};
 }
 
-export async function getShow({ cms }: Stores): Promise<ShowView> {
+export function getShow(st: Stores): Promise<ShowView> {
+	if (!st.scope) return readShow(st);
+	let show = shows.get(st.scope);
+	if (!show) {
+		show = readShow(st);
+		shows.set(st.scope, show);
+		// A failed read is not remembered.
+		show.catch(() => shows.delete(st.scope!));
+	}
+	return show;
+}
+
+async function readShow({ cms }: Stores): Promise<ShowView> {
 	// Depth 2: the hosts are people, and their photos are one step further.
 	const doc = await cms.findGlobal(anon, 'show', { depth: 2 });
+	const zone = text(doc.timeZone);
 	const category = text(doc.category);
 	const subcategory = text(doc.subcategory);
 	const prefixes = Array.isArray(doc.trackingPrefixes) ? doc.trackingPrefixes : [];
@@ -211,6 +240,8 @@ export async function getShow({ cms }: Stores): Promise<ShowView> {
 		ownerName: text(doc.ownerName),
 		ownerEmail: text(doc.ownerEmail),
 		language: text(doc.language) ?? 'en',
+		timeZone: validZone(zone) ? zone : 'UTC',
+		timeZoneSet: validZone(zone),
 		category: category ? (subcategory ? `${category} > ${subcategory}` : category) : null,
 		explicit: doc.explicit === true,
 		copyright: text(doc.copyright),
@@ -291,10 +322,11 @@ export async function listEpisodes(st: Stores, args: { limit?: number; page?: nu
 		{ sort: '-publishedAt', limit: args.limit ?? 20, page: args.page ?? 1 },
 		{ depth: 1 }
 	);
+	const show = await getShow(st);
 	const now = Date.now();
 	const episodes: EpisodeView[] = [];
 	for (const doc of result.docs) {
-		const episode = toEpisode(doc, 'list');
+		const episode = toEpisode(doc, 'list', show);
 		// A published document with a future release date is not out yet.
 		if (episode.publishedAt && new Date(episode.publishedAt).getTime() > now) continue;
 		await ensureDuration(st, doc, episode);
@@ -312,10 +344,11 @@ export const FEED_MAX = 3000;
 /** Every episode that is out, newest first, for the feed. */
 export async function listFeedEpisodes(st: Stores): Promise<EpisodeView[]> {
 	const docs = await findAll(st.cms, anon, 'episodes', { sort: '-publishedAt' }, { depth: 1, max: FEED_MAX });
+	const show = await getShow(st);
 	const now = Date.now();
 	const episodes: EpisodeView[] = [];
 	for (const doc of docs) {
-		const episode = toEpisode(doc, 'list');
+		const episode = toEpisode(doc, 'list', show);
 		if (episode.publishedAt && new Date(episode.publishedAt).getTime() > now) continue;
 		await ensureDuration(st, doc, episode);
 		episodes.push(episode);
@@ -328,7 +361,8 @@ export async function getEpisode(st: Stores, slug: string): Promise<EpisodeView 
 	const result = await st.cms.find(anon, 'episodes', { where: { slug: { equals: slug } }, limit: 1 }, { depth: 2 });
 	const doc = result.docs[0];
 	if (!doc) return null;
-	const episode = toEpisode(doc);
+	const show = await getShow(st);
+	const episode = toEpisode(doc, 'full', show);
 	if (episode.publishedAt && new Date(episode.publishedAt).getTime() > Date.now()) return null;
 	await ensureDuration(st, doc, episode);
 	return episode;
@@ -342,7 +376,8 @@ export async function getEpisode(st: Stores, slug: string): Promise<EpisodeView 
 export async function previewEpisode(st: Stores, id: string): Promise<{ doc: Doc; episode: EpisodeView } | null> {
 	const doc = await st.cms.findByID(anon, 'episodes', id, { draft: true, overrideAccess: true, depth: 2 }).catch(() => null);
 	if (!doc) return null;
-	const episode = toEpisode(doc);
+	const show = await getShow(st);
+	const episode = toEpisode(doc, 'full', show);
 	await ensureDuration(st, doc, episode);
 	return { doc, episode };
 }
@@ -373,13 +408,17 @@ export async function getPerson(st: Stores, slug: string): Promise<PersonView | 
  */
 export async function listPersonEpisodes(st: Stores, personId: string): Promise<{ episode: EpisodeView; as: 'host' | 'guest' }[]> {
 	const docs = await findAll(st.cms, anon, 'episodes', { sort: '-publishedAt' }, { depth: 0, max: FEED_MAX });
+	const show = await getShow(st);
+	// One of the show's regular hosts is on every episode that names no hosts of its own.
+	const regular = show.hosts.some((host) => host.id === personId);
 	const now = Date.now();
 	const ids = (value: unknown) => (Array.isArray(value) ? value.map((v) => (typeof v === 'string' ? v : String((v as Doc)?.id ?? ''))) : []);
 	const out: { episode: EpisodeView; as: 'host' | 'guest' }[] = [];
 	for (const doc of docs) {
-		const as = ids(doc.hosts).includes(personId) ? 'host' : ids(doc.guests).includes(personId) ? 'guest' : null;
+		const hosts = ids(doc.hosts);
+		const as = hosts.includes(personId) || (regular && !hosts.length) ? 'host' : ids(doc.guests).includes(personId) ? 'guest' : null;
 		if (!as) continue;
-		const episode = toEpisode(doc, 'list');
+		const episode = toEpisode(doc, 'list', show);
 		if (episode.publishedAt && new Date(episode.publishedAt).getTime() > now) continue;
 		out.push({ episode, as });
 	}

@@ -18,7 +18,7 @@
 		← {data.collection.labels.plural}
 	</a>
 	<h1 class="mt-1 text-2xl font-semibold tracking-tight">
-		{pieces ? 'Upload audio' : `Create ${data.collection.labels.singular}`}
+		{pieces ? 'Upload audio' : `New ${data.collection.labels.singular.toLowerCase()}`}
 	</h1>
 </div>
 
@@ -28,7 +28,7 @@
 <DocForm
 	collection={data.collection}
 	relOptions={data.relOptions}
-	values={form?.values ?? {}}
+	values={form?.values ?? data.defaults}
 	errors={form?.errors ?? {}}
 	message={form?.message}
 	submitLabel={data.collection.drafts ? 'Create & publish' : 'Create'}

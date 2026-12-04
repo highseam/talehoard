@@ -13,7 +13,7 @@
 	// their own pages. Otherwise the same words are on the episode page, and
 	// that is the address search engines should keep.
 	const canonical = $derived(show.transcriptLayout === 'page' ? `${episodeUrl}/transcript` : episodeUrl);
-	const date = $derived(formatDate(episode.publishedAt, show.language, 'long'));
+	const date = $derived(formatDate(episode.publishedAt, show.language, 'long', show.timeZone));
 </script>
 
 <svelte:head>

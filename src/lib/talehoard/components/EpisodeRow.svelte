@@ -13,8 +13,9 @@
 	let {
 		episode,
 		playable,
-		locale = 'en'
-	}: { episode: EpisodeView; playable: PlayerEpisode | null; locale?: string } = $props();
+		locale = 'en',
+		zone = 'UTC'
+	}: { episode: EpisodeView; playable: PlayerEpisode | null; locale?: string; zone?: string } = $props();
 
 	const current = $derived(isCurrent(episode.slug));
 </script>
@@ -39,7 +40,7 @@
 			{#if episode.excerpt}<p class="excerpt th-muted">{episode.excerpt}</p>{/if}
 		</div>
 	</div>
-	<span class="date th-num th-muted">{formatDate(episode.publishedAt, locale)}</span>
+	<span class="date th-num th-muted">{formatDate(episode.publishedAt, locale, 'short', zone)}</span>
 	<span class="length th-num">{episode.audio?.duration ? formatTime(episode.audio.duration) : ''}</span>
 </li>
 

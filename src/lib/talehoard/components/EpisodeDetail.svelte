@@ -31,7 +31,7 @@
 		...episode.hosts.map((person) => ({ person, label: person.role ?? 'Host' })),
 		...episode.guests.map((person) => ({ person, label: person.role ?? 'Guest' }))
 	]);
-	const date = $derived(formatDate(episode.publishedAt, show.language, 'long'));
+	const date = $derived(formatDate(episode.publishedAt, show.language, 'long', show.timeZone));
 
 	const embedCode = $derived(
 		`<iframe src="${origin}/embed/${episode.slug}" title="${episode.title.replace(/"/g, '&quot;')}" width="100%" height="180" frameborder="0" loading="lazy"></iframe>`

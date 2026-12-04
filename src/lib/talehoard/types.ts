@@ -84,6 +84,10 @@ export interface ShowView {
 	ownerName: string | null;
 	ownerEmail: string | null;
 	language: string;
+	/** IANA zone that decides which day a release date means; UTC until one is known. */
+	timeZone: string;
+	/** False until a zone has been saved, so the admin can offer the browser's. */
+	timeZoneSet: boolean;
 	category: string | null;
 	explicit: boolean;
 	copyright: string | null;

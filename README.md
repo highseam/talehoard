@@ -113,6 +113,7 @@ src/lib/talehoard/      the framework: everything podcast-specific
   uploadClient.ts       ...the browser side: pieces, retries, resume
   uploadServer.ts       ...the server side: R2 multipart, recording the file
   chapters.ts           chapters pasted as a list of times and titles (tested)
+  time.ts               clock times, and release days in the show's time zone (tested)
   editor.ts             the login-and-origin check for the admin's own endpoints
   installSecret.ts      the session secret an install makes for itself (see Deploy)
   stats.ts              download counting rules (pure functions, tested)
@@ -277,6 +278,18 @@ Maya Define everyone I know.
 ```
 
 A pasted WebVTT or SRT file works too. Lines with timestamps become clickable on the episode page and are published as `/episodes/<slug>/transcript.vtt` for podcast apps.
+
+## Release dates and time zones
+
+A release date is a day, and the day is the show's: an episode comes out when that day begins in the show's time zone, and that is the date the site prints. A day still to come holds the episode back until then. Leave the date alone on a new episode and it is today.
+
+The time zone is a show setting. Nobody has to find it: the first time someone opens the admin, the show takes their browser's zone. Change it in Show settings if the show keeps another zone's time.
+
+Imported episodes keep the exact moment their old feed gave, so their dates in podcast apps do not move.
+
+## Hosts
+
+Set the show's regular hosts once, in Show settings. An episode that names no hosts of its own has those: on its page, in the feed, and on each host's page. Fill in an episode's Hosts only when that episode's are different.
 
 ## Chapters
 

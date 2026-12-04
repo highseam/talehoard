@@ -74,6 +74,7 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 		show: { title: show.title, artworkUrl: show.artworkUrl },
 		feedUrl: `${url.origin}/feed.xml`,
 		hidden: show.hidden,
+		needsTimeZone: !show.timeZoneSet,
 		steps,
 		ready: steps.every((step) => step.done),
 		episodes: { live: live.episodes.length, inFeed, drafts: drafts.totalDocs },

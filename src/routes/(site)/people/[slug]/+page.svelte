@@ -62,7 +62,7 @@
 		{#if count}
 			<ol class="list" style:--th-number-ch={numberWidth} style:--th-length-ch={lengthWidth}>
 				{#each data.episodes as item (item.episode.id)}
-					<EpisodeRow episode={item.episode} playable={item.playable} locale={show.language} />
+					<EpisodeRow episode={item.episode} playable={item.playable} locale={show.language} zone={show.timeZone} />
 				{/each}
 			</ol>
 		{/if}

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { goto, invalidateAll } from '$app/navigation';
+	import { page } from '$app/state';
 	import DocForm from 'highseam/admin/DocForm.svelte';
 	import { displayValue } from 'highseam/admin/client.js';
 	import { pushToast } from 'highseam/admin/toast-store.svelte.js';
@@ -14,6 +15,15 @@
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
 	const title = $derived(displayValue(data.doc[data.collection.useAsTitle] ?? data.doc.id));
+	// Where this document can be seen by anyone, once it is published.
+	const liveUrl = $derived.by(() => {
+		const slug = typeof data.doc.slug === 'string' ? data.doc.slug : '';
+		if (!slug || (data.collection.drafts && data.liveStatus !== 'published')) return null;
+		if (data.collection.slug === 'episodes') return `/episodes/${slug}`;
+		if (data.collection.slug === 'people') return `/people/${slug}`;
+		return null;
+	});
+	const justCreated = $derived(page.url.searchParams.has('created'));
 	/** Action URLs carry the locale so writes target the locale being edited. */
 	const localeSuffix = $derived(
 		data.hasLocalizedFields && data.locale ? `&locale=${data.locale}` : ''
@@ -218,6 +228,19 @@
 	});
 </script>
 
+{#if justCreated}
+	<p class="mb-4 rounded-(--radius) border border-(--color-success) px-3 py-2 text-sm" role="status">
+		{#if data.collection.drafts && data.liveStatus !== 'published'}
+			<strong class="font-medium">Saved as a draft.</strong> Nobody else can see it until you publish.
+		{:else if liveUrl}
+			<strong class="font-medium">{data.collection.drafts ? 'Published.' : 'Saved.'}</strong>
+			It is on the site now: <a class="underline" href={liveUrl} target="_blank" rel="noopener">view it there</a>.
+		{:else}
+			<strong class="font-medium">Saved.</strong>
+		{/if}
+	</p>
+{/if}
+
 <!-- flex-wrap: on a narrow screen the buttons drop under the title (1.9.0) -->
 <div class="mb-6 flex flex-wrap items-start justify-between gap-4">
 	<div class="min-w-0">
@@ -242,6 +265,9 @@
 		</p>
 	</div>
 	<div class="flex flex-wrap items-center gap-2">
+		{#if liveUrl}
+			<a href={liveUrl} target="_blank" rel="noopener" class="rounded-(--radius) border border-(--color-border) px-3 py-1.5 text-sm text-(--color-muted) hover:text-(--color-fg)">View on site ↗</a>
+		{/if}
 		{#if data.collection.slug === 'episodes'}
 			<a
 				href="/admin/assist/{data.doc.id}"
@@ -261,7 +287,7 @@
 			>
 				{editorUi.previewOpen ? 'Hide preview' : 'Preview'}
 			</button>
-			<a href={data.previewUrl} target="_blank" rel="noopener" class="rounded-(--radius) border border-(--color-border) px-3 py-1.5 text-sm text-(--color-muted) hover:text-(--color-fg)" title="Open on site">↗</a>
+			<a href={data.previewUrl} target="_blank" rel="noopener" class="rounded-(--radius) border border-(--color-border) px-3 py-1.5 text-sm text-(--color-muted) hover:text-(--color-fg)" title="Open the preview in a new tab">Open preview ↗</a>
 		{/if}
 		{#if data.hasLocalizedFields && data.locales.length > 0}
 			<select
@@ -441,7 +467,7 @@
 			relOptions={data.relOptions}
 			errors={form?.errors ?? {}}
 			message={form?.message}
-			submitLabel={data.collection.drafts ? 'Publish' : 'Save changes'}
+			submitLabel={data.collection.drafts ? (data.liveStatus === 'published' ? 'Publish changes' : 'Publish') : 'Save changes'}
 			action={(data.collection.drafts ? '?/publish' : '?/save') + localeSuffix}
 			draftAction={data.collection.drafts ? `?/saveDraft${localeSuffix}` : undefined}
 			autosave={data.collection.drafts}

@@ -54,7 +54,7 @@
 		if (!unsaved) return data.episode;
 		const merged: Record<string, unknown> = { ...data.doc };
 		for (const field of LIVE_FIELDS) if (field in unsaved) merged[field] = unsaved[field];
-		return toEpisode(merged as Doc);
+		return toEpisode(merged as Doc, 'full', data.show);
 	});
 </script>
 

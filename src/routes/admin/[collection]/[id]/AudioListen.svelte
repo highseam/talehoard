@@ -44,7 +44,7 @@
 		</p>
 	</div>
 	<!-- svelte-ignore a11y_media_has_caption — the transcript, where there is one, is on the episode -->
-	<audio bind:this={audio} controls preload="none" src={facts.url} class="mt-3 w-full"></audio>
+	<audio bind:this={audio} controls preload="metadata" src={facts.url} class="mt-3 w-full"></audio>
 	<div class="mt-2 flex flex-wrap items-center gap-2">
 		<button type="button" class={small} onclick={() => skip(-15)}>Back 15 s</button>
 		<button type="button" class={small} onclick={() => skip(30)}>Forward 30 s</button>

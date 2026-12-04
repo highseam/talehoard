@@ -1,10 +1,19 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
 
 	const remaining = $derived(data.steps.filter((step) => !step.done).length);
 	const others = $derived(data.collections.filter((c) => c.slug !== 'episodes'));
+
+	// Release dates are days in the show's time zone. A new show has none, so
+	// the first person to open the admin lends it their browser's.
+	onMount(() => {
+		if (!data.needsTimeZone) return;
+		const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+		if (zone) void fetch('/admin/timezone', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ zone }) }).catch(() => {});
+	});
 
 	let copied = $state(false);
 	async function copyFeed() {

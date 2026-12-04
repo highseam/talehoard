@@ -15,7 +15,7 @@ import type {
 	GlobalConfig
 } from 'highseam/core/types.js';
 import { DEFAULT_THEME, parseHex, SCHEMES, THEMES } from './themes';
-import { parseTime } from './time';
+import { parseTime, validZone } from './time';
 import { chaptersFromText } from './chapters';
 
 export interface PodcastOptions {
@@ -110,6 +110,7 @@ const isSupportLabel: Check = (value) =>
 	empty(value) || String(value).trim().length <= SUPPORT_LABEL_MAX || `Keep this under ${SUPPORT_LABEL_MAX} characters. Podcast apps cut anything longer.`;
 const isSlug: Check = (value) =>
 	empty(value) || /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(String(value)) || 'Use lowercase letters, numbers and hyphens, like the-crowd';
+const isZone: Check = (value) => empty(value) || validZone(String(value).trim()) || 'Use a time zone name like Australia/Melbourne or Europe/London';
 const isTime: Check = (value) => empty(value) || parseTime(String(value)) !== null || 'Use a time like 12:30 or 1:02:03';
 const isChapterList: Check = (value) => {
 	if (empty(value)) return true;
@@ -128,6 +129,7 @@ const linkFields: Field[] = [
 function audioCollection(options: PodcastOptions): CollectionConfig {
 	return {
 		slug: 'audio',
+		labels: { singular: 'Audio file', plural: 'Audio' },
 		upload: {
 			mimeTypes: ['audio/'],
 			maxFileSize: options.maxAudioBytes ?? 95 * 1024 * 1024
@@ -164,6 +166,7 @@ export type TranscriptLayout = (typeof TRANSCRIPT_LAYOUTS)[number]['value'];
 function peopleCollection(media: string): CollectionConfig {
 	return {
 		slug: 'people',
+		labels: { singular: 'Person', plural: 'People' },
 		admin: {
 			useAsTitle: 'name',
 			defaultColumns: ['photo', 'name', 'role'],
@@ -210,12 +213,13 @@ function peopleCollection(media: string): CollectionConfig {
 function episodesCollection(media: string): CollectionConfig {
 	return {
 		slug: 'episodes',
+		labels: { singular: 'Episode', plural: 'Episodes' },
 		versions: { drafts: true, schedulePublish: true },
 		admin: {
 			useAsTitle: 'title',
 			defaultColumns: ['title', 'number', 'publishedAt', '_status'],
 			groupsAs: 'tabs',
-			description: 'Drafts stay private until published. A future release date holds an episode back until then.',
+			description: 'Drafts stay private until published. A future release date holds an episode back until that day begins.',
 			filters: ['source', 'episodeType'],
 			// The preview pane beside the form: the real episode page, showing the draft.
 			preview: { url: (doc, token) => `/preview/episodes/${doc.id}?token=${encodeURIComponent(token)}` }
@@ -256,6 +260,16 @@ function episodesCollection(media: string): CollectionConfig {
 			{ name: 'notes', label: 'Show notes', type: 'richText', uploads: media },
 
 			{
+				name: 'audio',
+				type: 'upload',
+				relationTo: 'audio',
+				admin: {
+					group: 'Media',
+					description:
+						'MP3 or M4A. An episode needs this (or an audio address, under Hosted elsewhere) to appear in the feed. For a big file (over about 90 MB), upload it under Audio first, then choose it here.'
+				}
+			},
+			{
 				name: 'source',
 				type: 'select',
 				defaultValue: 'hosted',
@@ -263,17 +277,7 @@ function episodesCollection(media: string): CollectionConfig {
 					{ label: 'Hosted: our audio, in our feed', value: 'hosted' },
 					{ label: "External: an appearance on someone else's show", value: 'external' }
 				],
-				admin: { group: 'Media' }
-			},
-			{
-				name: 'audio',
-				type: 'upload',
-				relationTo: 'audio',
-				admin: {
-					group: 'Media',
-					description:
-						'MP3 or M4A. Hosted episodes need this, or an audio address below, to appear in the feed. For a big file (over about 90 MB), upload it under Audio first, then choose it here.'
-				}
+				admin: { group: 'Hosted elsewhere' }
 			},
 			{
 				name: 'audioUrl',
@@ -281,7 +285,7 @@ function episodesCollection(media: string): CollectionConfig {
 				type: 'text',
 				validate: isUrl,
 				admin: {
-					group: 'Media',
+					group: 'Hosted elsewhere',
 					placeholder: 'https://',
 					description:
 						'For audio kept at another host, as on an imported episode. Used when no file is chosen above. Plays of it are counted by that host, not here.'
@@ -291,7 +295,7 @@ function episodesCollection(media: string): CollectionConfig {
 				name: 'audioDuration',
 				label: 'Length of that audio',
 				type: 'number',
-				admin: { group: 'Media', description: 'In seconds. Only needed with an audio address.' }
+				admin: { group: 'Hosted elsewhere', description: 'In seconds. Only needed with an audio address.' }
 			},
 			// Stated by the feed an episode was imported from; the feed here repeats them.
 			{ name: 'audioBytes', type: 'number', admin: { hidden: true } },
@@ -300,7 +304,7 @@ function episodesCollection(media: string): CollectionConfig {
 				name: 'embed',
 				type: 'embed',
 				admin: {
-					group: 'Media',
+					group: 'Hosted elsewhere',
 					description: 'A YouTube, Vimeo, Spotify or Apple Podcasts link. Shown as a click-to-load player.'
 				}
 			},
@@ -310,7 +314,7 @@ function episodesCollection(media: string): CollectionConfig {
 				label: 'Cover address',
 				type: 'text',
 				validate: isUrl,
-				admin: { group: 'Media', placeholder: 'https://', description: 'A cover kept at another host. Used when no cover is chosen above.' }
+				admin: { group: 'Hosted elsewhere', placeholder: 'https://', description: 'A cover kept at another host. Used when no cover is chosen above.' }
 			},
 			{ name: 'listenLinks', label: 'Listen links', type: 'array', fields: linkFields, admin: { group: 'Media' } },
 
@@ -345,14 +349,25 @@ function episodesCollection(media: string): CollectionConfig {
 				}
 			},
 
-			{ name: 'hosts', type: 'relationship', relationTo: 'people', hasMany: true, admin: { group: 'People & topics' } },
+			{
+				name: 'hosts',
+				type: 'relationship',
+				relationTo: 'people',
+				hasMany: true,
+				admin: { group: 'People & topics', description: "Leave empty for the show's regular hosts, set in Show settings. Fill in only when this episode's are different." }
+			},
 			{ name: 'guests', type: 'relationship', relationTo: 'people', hasMany: true, admin: { group: 'People & topics' } },
 			{ name: 'topics', type: 'json', admin: { editor: 'tags', group: 'People & topics' } },
 
 			{ name: 'seoTitle', label: 'Search title', type: 'text', admin: { group: 'Search' } },
 			{ name: 'seoDescription', label: 'Search description', type: 'textarea', admin: { group: 'Search' } },
 
-			{ name: 'publishedAt', label: 'Release date', type: 'date', admin: { position: 'sidebar' } },
+			{
+				name: 'publishedAt',
+				label: 'Release date',
+				type: 'date',
+				admin: { position: 'sidebar', description: "The day it comes out, in the show's time zone. A day still to come holds it back until then." }
+			},
 			{ name: 'number', label: 'Episode number', type: 'number', admin: { position: 'sidebar' } },
 			{ name: 'season', type: 'number', admin: { position: 'sidebar' } },
 			{
@@ -407,6 +422,17 @@ function showGlobal(media: string): GlobalConfig {
 				admin: { group: 'Directory listing', description: "Optional. Must be one of Apple's subcategories for the category above." }
 			},
 			{ name: 'language', type: 'text', defaultValue: 'en', validate: isLanguage, admin: { group: 'Directory listing', description: 'Language code, like en or en-AU' } },
+			{
+				name: 'timeZone',
+				label: 'Time zone',
+				type: 'text',
+				validate: isZone,
+				admin: {
+					group: 'Directory listing',
+					placeholder: 'Australia/Melbourne',
+					description: "Decides which day a release date means and the dates shown on the site. Taken from your browser the first time you opened the admin; change it if the show keeps another zone's time."
+				}
+			},
 			{ name: 'explicit', type: 'checkbox', admin: { group: 'Directory listing' } },
 			{ name: 'ownerName', label: 'Owner name', type: 'text', admin: { group: 'Directory listing' } },
 			{

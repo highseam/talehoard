@@ -55,6 +55,22 @@ describe('toEpisode', () => {
 		]);
 	});
 
+	it('gives an episode with no hosts of its own the show\u2019s regular hosts', () => {
+		const show = { timeZone: 'UTC', hosts: [{ id: 'p9', name: 'Alex', slug: 'alex', role: 'Host', bio: null, photoUrl: null, links: [] }] };
+		expect(toEpisode(doc, 'full', show).hosts.map((p) => p.name)).toEqual(['Maya']);
+		const bare = toEpisode({ ...doc, hosts: [], transcript: '0:00\nAlex Hello there.\n0:04\nAlex Still me.' } as Doc, 'full', show);
+		expect(bare.hosts.map((p) => p.name)).toEqual(['Alex']);
+		// And their names are how the transcript's speakers are recognised.
+		expect(bare.transcript.map((t) => t.speaker)).toEqual(['Alex', 'Alex']);
+		expect(toEpisode({ ...doc, hosts: [] } as Doc).hosts).toEqual([]);
+	});
+
+	it('reads a picked release day in the show\u2019s time zone', () => {
+		const show = { timeZone: 'Australia/Melbourne', hosts: [] };
+		expect(toEpisode({ ...doc, publishedAt: '2026-12-05T00:00:00.000Z' } as Doc, 'list', show).publishedAt).toBe('2026-12-04T13:00:00.000Z');
+		expect(toEpisode(doc, 'list', show).publishedAt).toBe('2026-11-26T19:00:00.000Z');
+	});
+
 	it('typesets what people read and leaves identifiers alone', () => {
 		const episode = toEpisode(doc);
 		expect(episode.title).toBe('Dad\u2019s favourite');

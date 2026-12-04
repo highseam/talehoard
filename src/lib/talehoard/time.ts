@@ -46,14 +46,90 @@ export function formatVttTime(seconds: number): string {
 }
 
 /** An ISO date as "19 Nov 2026" (short) or "19 November 2026" (long), in the show's language. */
-export function formatDate(iso: string | null | undefined, locale = 'en', month: 'short' | 'long' = 'short'): string {
+/** Whether a name like "Australia/Melbourne" is a time zone this runtime knows. */
+export function validZone(zone: unknown): zone is string {
+	if (typeof zone !== 'string' || !zone.trim()) return false;
+	try {
+		new Intl.DateTimeFormat('en', { timeZone: zone });
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+/** What the clocks in a zone read at a moment, as if that reading were UTC. */
+function wallClock(at: Date, zone: string): number {
+	const parts = new Intl.DateTimeFormat('en-CA', {
+		timeZone: zone,
+		hourCycle: 'h23',
+		year: 'numeric',
+		month: '2-digit',
+		day: '2-digit',
+		hour: '2-digit',
+		minute: '2-digit',
+		second: '2-digit'
+	}).formatToParts(at);
+	const n = (type: string) => Number(parts.find((part) => part.type === type)?.value);
+	return Date.UTC(n('year'), n('month') - 1, n('day'), n('hour'), n('minute'), n('second'));
+}
+
+/** Today's date (or the date at `at`) in a zone, as YYYY-MM-DD. */
+export function dayIn(zone: string, at: Date = new Date()): string {
+	return new Date(wallClock(at, validZone(zone) ? zone : 'UTC')).toISOString().slice(0, 10);
+}
+
+/** The moment a calendar day (YYYY-MM-DD) begins in a zone. */
+export function dayStart(day: string, zone: string): Date {
+	const utc = Date.parse(`${day}T00:00:00Z`);
+	let guess = utc - (wallClock(new Date(utc), zone) - utc);
+	// On a day the clocks change, the offset at the guess can differ from the one at UTC midnight.
+	guess = utc - (wallClock(new Date(guess), zone) - guess);
+	return new Date(guess);
+}
+
+const DAY_ONLY = /^(\d{4}-\d{2}-\d{2})T00:00:00\.000Z$/;
+
+/**
+ * The moment an episode comes out.
+ *
+ * The admin's date box holds a day, not a time, and stores it as midnight
+ * UTC. Read literally, that is 11 in the morning in Melbourne and the evening
+ * before in Los Angeles, so "today" could be hidden until mid-morning or show
+ * as yesterday. A value at exactly midnight UTC is therefore taken as a
+ * calendar day and means the start of that day in the show's time zone. Any
+ * other value is a real moment (an imported episode's, say) and is kept as is.
+ */
+export function releaseInstant(iso: string | null | undefined, zone = 'UTC'): string | null {
+	if (!iso) return null;
+	const time = Date.parse(iso);
+	if (Number.isNaN(time)) return null;
+	const exact = new Date(time).toISOString();
+	const day = DAY_ONLY.exec(exact);
+	if (!day || !validZone(zone)) return exact;
+	return dayStart(day[1], zone).toISOString();
+}
+
+/**
+ * A real moment from outside (an imported feed's pubDate), stored so that it
+ * stays one. Plenty of feeds stamp episodes at exactly midnight UTC, which is
+ * also how a picked day is stored; one millisecond tells them apart and never
+ * shows, since dates are published to the second.
+ */
+export function asInstant(iso: string): string {
+	const exact = new Date(iso).toISOString();
+	return DAY_ONLY.test(exact) ? new Date(Date.parse(exact) + 1).toISOString() : exact;
+}
+
+/** A date for a page, as the day it is in the show's time zone. */
+export function formatDate(iso: string | null | undefined, locale = 'en', month: 'short' | 'long' = 'short', zone = 'UTC'): string {
 	if (!iso) return '';
 	const date = new Date(iso);
 	if (Number.isNaN(date.getTime())) return '';
+	const timeZone = validZone(zone) ? zone : 'UTC';
 	try {
-		return new Intl.DateTimeFormat(locale, { day: 'numeric', month, year: 'numeric', timeZone: 'UTC' }).format(date);
+		return new Intl.DateTimeFormat(locale, { day: 'numeric', month, year: 'numeric', timeZone }).format(date);
 	} catch {
 		// An unrecognised language code in show settings should not break a page.
-		return new Intl.DateTimeFormat('en', { day: 'numeric', month, year: 'numeric', timeZone: 'UTC' }).format(date);
+		return new Intl.DateTimeFormat('en', { day: 'numeric', month, year: 'numeric', timeZone }).format(date);
 	}
 }

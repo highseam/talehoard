@@ -95,7 +95,7 @@
 						{#if latest.playable}<PlayButton episode={latest.playable} label="Play episode" />{/if}
 						<p class="meta th-muted th-num">
 							{#if latest.episode.number}<span>Episode {latest.episode.number}</span>{/if}
-							<span>{formatDate(latest.episode.publishedAt, show.language)}</span>
+							<span>{formatDate(latest.episode.publishedAt, show.language, 'short', show.timeZone)}</span>
 							{#if latest.episode.audio?.duration}<span>{formatTime(latest.episode.audio.duration)}</span>{/if}
 						</p>
 						<a class="more" href="/episodes/{latest.episode.slug}">Notes and transcript</a>
@@ -111,7 +111,7 @@
 			{#if first}<h2 class="th-label">Earlier episodes</h2>{/if}
 			<ol class="list" style:--th-number-ch={numberWidth} style:--th-length-ch={lengthWidth}>
 				{#each rest as item (item.episode.id)}
-					<EpisodeRow episode={item.episode} playable={item.playable} locale={show.language} />
+					<EpisodeRow episode={item.episode} playable={item.playable} locale={show.language} zone={show.timeZone} />
 				{/each}
 			</ol>
 		</section>

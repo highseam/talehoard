@@ -6,6 +6,7 @@
  * already is, so the site works the moment the import ends and the old
  * host goes on serving (and counting) the audio until it is moved.
  */
+import { forgetShow } from '../load';
 import { error, type RequestEvent } from '@sveltejs/kit';
 import { APIError, ValidationError, type Doc } from 'highseam/core/types.js';
 import { slugify } from '../preset';
@@ -248,6 +249,8 @@ export async function importShow(
  */
 export async function saveShow(event: RequestEvent, changes: Record<string, unknown>): Promise<Doc> {
 	const { cms, user } = event.locals;
+	// Anything read after this, in this request, must see the saved settings.
+	forgetShow(event.locals);
 	try {
 		return await cms.updateGlobal({ user }, 'show', changes);
 	} catch (err) {

@@ -10,7 +10,7 @@
 import type { RichTextNode } from 'highseam/core/richtext.js';
 import { CATEGORIES, slugify } from '../preset';
 import { SUPPORT_LABEL_MAX, supportUrl } from '../support';
-import { formatTime, parseTime } from '../time';
+import { asInstant, formatTime, parseTime } from '../time';
 import { formatTranscript, parseTranscript, type TranscriptSegment } from '../transcript';
 import { clip, firstParagraph, notesFromHtml, plainText } from './html';
 import { audioTypeFor, type FeedChapter, type FeedEpisode, type FeedPerson, type FeedShow, type FeedTranscript } from './rss';
@@ -77,7 +77,7 @@ export function checkEpisode(raw: unknown): FeedEpisode | null {
 	return {
 		title: str(r.title, 300) ?? 'Untitled episode',
 		guid,
-		publishedAt: publishedAt && !Number.isNaN(Date.parse(publishedAt)) ? new Date(publishedAt).toISOString() : null,
+		publishedAt: publishedAt && !Number.isNaN(Date.parse(publishedAt)) ? asInstant(publishedAt) : null,
 		audioUrl,
 		audioBytes: count(r.audioBytes, 2 ** 40) ?? 0,
 		audioType: audioTypeFor(str(r.audioType, 60), audioUrl),
