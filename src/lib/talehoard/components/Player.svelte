@@ -6,6 +6,7 @@
 	 */
 	import { onMount } from 'svelte';
 	import { close, finished, nextRate, player, rememberPosition, restorePreferences, seekBy } from '../player.svelte';
+	import { listenMeter, type ListenMeter } from '../listen';
 	import { formatTime } from '../time';
 
 	let audio: HTMLAudioElement | undefined = $state();
@@ -55,6 +56,8 @@
 
 	// Save the position every few seconds of playback, not on every tick.
 	let lastSaved = 0;
+	let meter: ListenMeter | null = null;
+	let meterFor = '';
 	function tick() {
 		if (!audio) return;
 		player.currentTime = audio.currentTime;
@@ -62,6 +65,13 @@
 			lastSaved = audio.currentTime;
 			rememberPosition();
 		}
+		// Report the play once a minute of this file has been heard.
+		const url = player.episode?.audioUrl;
+		if (url && url !== meterFor) {
+			meterFor = url;
+			meter = listenMeter(url);
+		}
+		meter?.tick(audio.currentTime, audio.duration);
 	}
 
 	/**

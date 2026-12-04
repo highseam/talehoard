@@ -1,5 +1,7 @@
 import type { PageServerLoad } from './$types';
 import { getShow, listEpisodes, stores } from '$lib/talehoard/load';
+import { shiftDay, utcDay } from '$lib/talehoard/stats';
+import { readTotal } from '$lib/talehoard/statsStore';
 
 interface Step {
 	label: string;
@@ -32,6 +34,11 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 		cms.find(req, 'episodes', { where: { _status: { equals: 'draft' } }, limit: 1 }).catch(() => ({ totalDocs: 0 })),
 		cms.find(req, 'episodes', { sort: '-updatedAt', limit: 5 }, { depth: 0 }).catch(() => ({ docs: [] }))
 	]);
+
+	// Downloads in the last seven days, today included. Null when there is nowhere to count them.
+	const db = platform?.env?.DB;
+	const today = utcDay(Date.now());
+	const downloads = db ? await readTotal(db, shiftDay(today, -6), today).catch(() => null) : null;
 
 	const inFeed = live.episodes.filter((episode) => episode.source === 'hosted' && episode.audio).length;
 	const settings = '/admin/globals/show';
@@ -67,6 +74,7 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 		steps,
 		ready: steps.every((step) => step.done),
 		episodes: { live: live.episodes.length, inFeed, drafts: drafts.totalDocs },
+		downloads,
 		recent: recent.docs.map((doc) => ({
 			id: String(doc.id),
 			title: typeof doc.title === 'string' && doc.title ? doc.title : 'Untitled',

@@ -12,6 +12,13 @@
 	function isActive(slug: string): boolean {
 		return page.url.pathname.startsWith(`/admin/${slug}`);
 	}
+
+	// On a phone the sidebar becomes a menu under the top bar. Going anywhere closes it.
+	let menuOpen = $state(false);
+	$effect(() => {
+		void page.url.pathname;
+		menuOpen = false;
+	});
 </script>
 
 <svelte:head>
@@ -20,14 +27,18 @@
 
 <div data-hs-theme={data.theme} class="min-h-screen bg-(--color-bg) text-(--color-fg)">
 <Toasts />
-{#if data.user}
-	<div class="flex min-h-screen">
-		<aside class="flex w-60 shrink-0 flex-col border-r border-(--color-border) bg-(--color-elevate)">
-			<a href="/admin" class="flex items-center gap-2 border-b border-(--color-border) px-5 py-4">
-				<span class="inline-block h-2.5 w-2.5 rounded-full bg-(--color-primary)"></span>
-				<span class="font-semibold tracking-tight">{data.title}</span>
-			</a>
-			<nav class="flex-1 space-y-0.5 p-3">
+{#snippet links()}
+				{#each [{ href: '/admin', label: 'Overview', active: page.url.pathname === '/admin' }, { href: '/admin/stats', label: 'Downloads', active: isActive('stats') }] as link (link.href)}
+					<a
+						href={link.href}
+						aria-current={link.active ? 'page' : undefined}
+						class="block rounded-(--radius) px-3 py-2 text-sm transition-colors {link.active
+							? 'bg-(--color-elevate-2) font-medium text-(--color-primary)'
+							: 'text-(--color-fg) hover:bg-(--color-elevate-2)'}"
+					>
+						{link.label}
+					</a>
+				{/each}
 				<p class="px-2 pt-2 pb-1 text-[10px] font-semibold tracking-widest text-(--color-muted) uppercase">
 					Collections
 				</p>
@@ -56,9 +67,11 @@
 						</a>
 					{/each}
 				{/if}
-			</nav>
+{/snippet}
+
+{#snippet account()}
 			<div class="border-t border-(--color-border) p-3">
-				<p class="truncate px-2 pb-2 text-xs text-(--color-muted)">{data.user.email}</p>
+				<p class="truncate px-2 pb-2 text-xs text-(--color-muted)">{data.user?.email}</p>
 				<form method="POST" action="/admin/logout">
 					<button
 						class="w-full rounded-(--radius) border border-(--color-border) px-3 py-1.5 text-left text-sm text-(--color-muted) hover:text-(--color-fg)"
@@ -67,8 +80,44 @@
 					</button>
 				</form>
 			</div>
+{/snippet}
+
+{#if data.user}
+	<div class="flex min-h-screen flex-col md:flex-row">
+		<header class="flex items-center justify-between border-b border-(--color-border) bg-(--color-elevate) px-4 py-3 md:hidden">
+			<a href="/admin" class="flex items-center gap-2">
+				<span class="inline-block h-2.5 w-2.5 rounded-full bg-(--color-primary)"></span>
+				<span class="font-semibold tracking-tight">{data.title}</span>
+			</a>
+			<button
+				type="button"
+				aria-expanded={menuOpen}
+				aria-controls="admin-menu"
+				onclick={() => (menuOpen = !menuOpen)}
+				class="rounded-(--radius) border border-(--color-border) px-3 py-1.5 text-sm font-medium"
+			>
+				{menuOpen ? 'Close' : 'Menu'}
+			</button>
+		</header>
+		{#if menuOpen}
+			<div id="admin-menu" class="border-b border-(--color-border) bg-(--color-elevate) md:hidden">
+				<nav class="space-y-0.5 p-3">
+					{@render links()}
+				</nav>
+				{@render account()}
+			</div>
+		{/if}
+		<aside class="hidden w-60 shrink-0 flex-col border-r border-(--color-border) bg-(--color-elevate) md:flex">
+			<a href="/admin" class="flex items-center gap-2 border-b border-(--color-border) px-5 py-4">
+				<span class="inline-block h-2.5 w-2.5 rounded-full bg-(--color-primary)"></span>
+				<span class="font-semibold tracking-tight">{data.title}</span>
+			</a>
+			<nav class="flex-1 space-y-0.5 p-3">
+				{@render links()}
+			</nav>
+			{@render account()}
 		</aside>
-		<main class="min-w-0 flex-1 p-8">
+		<main class="min-w-0 flex-1 p-4 md:p-8">
 			{@render children()}
 		</main>
 	</div>

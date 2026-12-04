@@ -149,6 +149,18 @@
 </section>
 
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+	{#if data.downloads !== null}
+		<a
+			href="/admin/stats"
+			class="rounded-xl border border-(--color-border) bg-(--color-elevate) p-4 transition-colors hover:border-(--color-fg)"
+		>
+			<div class="flex items-baseline justify-between">
+				<h2 class="font-medium">Downloads</h2>
+				<span class="text-lg font-semibold tabular-nums">{new Intl.NumberFormat().format(data.downloads)}</span>
+			</div>
+			<p class="mt-1.5 text-xs text-(--color-muted)">In the last 7 days. Open for episodes, apps and countries.</p>
+		</a>
+	{/if}
 	{#each others as col (col.slug)}
 		<a
 			href="/admin/{col.slug}"

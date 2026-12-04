@@ -132,6 +132,11 @@ function audioCollection(options: PodcastOptions): CollectionConfig {
 				name: 'duration',
 				type: 'number',
 				admin: { readOnly: true, description: 'Seconds. Read from the file the first time it is needed.' }
+			},
+			{
+				name: 'audioStart',
+				type: 'number',
+				admin: { hidden: true, readOnly: true, description: 'Bytes before the first audio frame. Used to count downloads.' }
 			}
 		]
 	};

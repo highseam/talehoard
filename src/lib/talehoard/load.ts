@@ -201,7 +201,8 @@ async function ensureDuration(st: Stores, episodeDoc: Doc, episode: EpisodeView)
 		if (!info) return;
 		const duration = Math.round(info.durationSeconds * 10) / 10;
 		episode.audio.duration = duration;
-		await st.cms.update(anon, 'audio', String(audioDoc.id), { duration }, system);
+		// audioStart is kept for download counting: it sizes "one minute of audio".
+		await st.cms.update(anon, 'audio', String(audioDoc.id), { duration, audioStart: info.audioStart }, system);
 	} catch (err) {
 		// A missing duration only costs a blank in the UI and the feed; never fail a page for it.
 		console.warn('[talehoard] could not read audio duration', key, err);

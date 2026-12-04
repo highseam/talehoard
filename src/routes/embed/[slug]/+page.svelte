@@ -6,6 +6,7 @@
 	 */
 	import '$lib/talehoard/themes/index.css';
 	import { accentStyle } from '$lib/talehoard/themes';
+	import { listenMeter, type ListenMeter } from '$lib/talehoard/listen';
 	import { formatTime } from '$lib/talehoard/time';
 	import type { PageData } from './$types';
 
@@ -16,6 +17,15 @@
 	let current = $state(0);
 	let duration = $state(0);
 	const total = $derived(duration || data.episode.audio.duration || 0);
+
+	// Report the play once a minute has been heard, so it counts as a download.
+	let meter: ListenMeter | null | undefined;
+	function tick() {
+		if (!audio) return;
+		current = audio.currentTime;
+		if (meter === undefined) meter = listenMeter(data.episode.audio.path);
+		meter?.tick(audio.currentTime, audio.duration);
+	}
 
 	function toggle() {
 		if (!audio) return;
@@ -35,7 +45,7 @@
 		bind:this={audio}
 		src={data.episode.audio.path}
 		preload="none"
-		ontimeupdate={() => audio && (current = audio.currentTime)}
+		ontimeupdate={tick}
 		ondurationchange={() => audio && Number.isFinite(audio.duration) && (duration = audio.duration)}
 		onplay={() => (playing = true)}
 		onpause={() => (playing = false)}

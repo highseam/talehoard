@@ -50,8 +50,13 @@ function baseHeaders(contentType: string, etag?: string): Headers {
 	const headers = new Headers({
 		'content-type': contentType,
 		'accept-ranges': 'bytes',
-		// Keys are content-addressed uploads that never change in place.
-		'cache-control': 'public, max-age=31536000, immutable'
+		// Keys are unique per upload and never change in place, so apps and
+		// browsers may keep a file for good. `private` keeps shared caches out
+		// of it, and one in particular: the Cloudflare adapter stores any
+		// publicly cacheable GET response in the Cache API and answers repeats
+		// from there without running this route. Every request has to reach
+		// the route for downloads to be counted.
+		'cache-control': 'private, max-age=31536000, immutable'
 	});
 	if (etag) headers.set('etag', etag);
 	return headers;
