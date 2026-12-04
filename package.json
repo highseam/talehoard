@@ -6,8 +6,10 @@
 	"type": "module",
 	"scripts": {
 		"dev": "vite dev",
+		"dev:ai": "TALEHOARD_REMOTE_AI=1 vite dev",
 		"build": "vite build",
-		"preview": "wrangler dev",
+		"preview": "wrangler dev --local",
+		"preview:ai": "wrangler dev",
 		"deploy": "pnpm build && wrangler deploy",
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",

@@ -1,0 +1,43 @@
+import { error, json } from '@sveltejs/kit';
+import type { RequestHandler } from './$types';
+import { aiEnv, audioReader, loadAssistEpisode } from '$lib/talehoard/ai/assist';
+import { readChunk } from '$lib/talehoard/ai/chunks';
+import { AiError, transcriber } from '$lib/talehoard/ai/providers';
+import { toLines } from '$lib/talehoard/ai/transcribe';
+
+/**
+ * POST /admin/assist/:id/transcribe — transcribe one piece of the episode's
+ * audio. The page asks for the pieces one after another, so no request holds
+ * more than about a megabyte and progress can be shown as it happens.
+ *
+ * Body: { index, offset, context }. `offset` is where this piece starts in
+ * the episode (the page adds up the lengths returned so far) and `context`
+ * is the tail of the transcript so far.
+ */
+export const POST: RequestHandler = async (event) => {
+	const episode = await loadAssistEpisode(event, event.params.id);
+	const audio = episode.audio;
+	if (!audio) error(400, 'This episode has no audio file of its own.');
+	if (!audio.mp3) error(400, 'Only MP3 files can be transcribed for now.');
+	const engine = transcriber(aiEnv(event));
+	if (!engine) error(503, 'No transcription service is set up.');
+
+	const body = (await event.request.json().catch(() => ({}))) as Record<string, unknown>;
+	const index = Number(body.index);
+	const offset = Number(body.offset) || 0;
+	if (!Number.isInteger(index) || index < 0 || index >= audio.chunks) error(400, 'No such part.');
+	const context = typeof body.context === 'string' ? body.context.slice(0, 400) : '';
+
+	const chunk = await readChunk(audioReader(event, audio.key), audio, index, audio.chunkBytes);
+	const done = index === audio.chunks - 1;
+	// A piece with no audio in it (padding, a tag): nothing to send.
+	if (!chunk.bytes.length) return json({ lines: [], seconds: 0, done });
+
+	try {
+		const result = await engine.transcribe(chunk.bytes, context ? { prompt: context } : {});
+		return json({ lines: toLines(result, offset), seconds: chunk.seconds, done });
+	} catch (err) {
+		if (err instanceof AiError) error(502, err.message);
+		throw err;
+	}
+};

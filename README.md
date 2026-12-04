@@ -22,6 +22,7 @@ Built on [highseam](https://highseam.com), which supplies the admin, the databas
 - **Click-to-load embeds** for YouTube, Vimeo, Spotify and Apple Podcasts. Nothing loads from them until the visitor asks.
 - **Download stats** at `/admin/stats`: per day, per episode, by app and by country, counted by the site itself and stored in its own D1 database. See [Download stats](#download-stats).
 - **Stats prefixes** (OP3, Podtrac and the like) applied to audio links in the feed.
+- **Draft from audio** (optional, uses AI on your own account): a transcript from an episode's MP3, then a suggested title, description and chapters, saved to a draft for you to review. See [Draft from audio](#draft-from-audio).
 - **Themes** chosen in show settings, with light, dark or automatic colour scheme and an optional accent colour.
 
 ## Run it locally
@@ -49,9 +50,10 @@ Other commands:
 | Command | What it does |
 | --- | --- |
 | `pnpm check` | Type check |
-| `pnpm test` | Unit tests (feed, MP3 parsing, transcripts, audio requests, document mapping, themes, player memory) |
+| `pnpm test` | Unit tests (feed, MP3 parsing, transcripts, audio requests, document mapping, themes, player memory, download counting, the AI step) |
 | `pnpm build` | Production build |
-| `pnpm preview` | Run the build in the Workers runtime (`wrangler dev`) |
+| `pnpm preview` | Run the build in the Workers runtime (`wrangler dev --local`) |
+| `pnpm dev:ai`, `pnpm preview:ai` | The same as `dev` and `preview`, with Workers AI connected. Needs `wrangler login` and a connection |
 
 ## Deploy
 
@@ -64,6 +66,8 @@ pnpm exec wrangler secret put CMS_SECRET        # a long random string
 pnpm run deploy
 ```
 
+`wrangler.toml` also asks for a Workers AI binding, for [Draft from audio](#draft-from-audio). It needs no setup and costs nothing until someone uses that page. Remove the `[ai]` block if you do not want it.
+
 Talehoard deploys as a Worker with static assets, not as a Pages project. That is what Cloudflare's one-click Deploy button supports.
 
 ## Where things are
@@ -74,6 +78,8 @@ src/lib/talehoard/      the framework: everything podcast-specific
   feed.ts               RSS builder (pure function, tested)
   audio.ts              range-aware streaming from R2
   mp3.ts                duration from the file header
+  ai/                   Draft from audio: MP3 pieces, the two AI suppliers,
+                        transcript shaping, the suggestion prompt and its checks
   stats.ts              download counting rules (pure functions, tested)
   statsStore.ts         the counts in D1
   statsTrack.ts         ties the audio route to the two above
@@ -93,6 +99,39 @@ src/cms.config.ts       the site's highseam config
 demo/                   demo show content (no audio)
 scripts/seed.mjs        loads a demo show through the REST API
 ```
+
+## Draft from audio
+
+Every episode's edit page has a **Draft from audio** button. It opens a page with three steps:
+
+1. **Transcript.** The episode's MP3 is sent to a speech model in pieces of about 75 seconds and the text comes back with timestamps, in the same `[1:05] text` format the transcript field uses.
+2. **Title, description and chapters.** A language model reads the transcript and suggests three titles, a one or two sentence description, and chapters. It is told to use only what is in the transcript, and chapters are only kept when they land on a moment the transcript has.
+3. **Save to draft.** You choose what to keep. It is saved as a draft of the episode; the published episode does not change until you publish. Where the episode already has a title, description, chapters or transcript, the default is to keep them.
+
+Nothing is sent anywhere until someone presses a button on that page.
+
+It runs on your own account with either of two services:
+
+| | Workers AI | OpenRouter |
+| --- | --- | --- |
+| Set up | The `[ai]` binding in `wrangler.toml` (already there) | `wrangler secret put OPENROUTER_API_KEY` |
+| Key to manage | None | One, kept as a Worker secret |
+| Default speech model | `@cf/openai/whisper-large-v3-turbo` | `openai/whisper-large-v3` |
+| Default writing model | `@cf/zai-org/glm-4.7-flash` | `openrouter/auto` |
+
+With both set up, transcription goes to Workers AI and writing goes to OpenRouter. To choose models, set `AI_TRANSCRIBE_MODEL` and `AI_TEXT_MODEL` (as `[vars]` in `wrangler.toml`, or in `.dev.vars`). A model id that starts with `@cf/` runs on Workers AI; any other id is sent to OpenRouter. `OPENROUTER_BASE_URL` points the OpenRouter calls at another endpoint that speaks the same API, such as a Cloudflare AI Gateway.
+
+The key is read from the Worker's secrets. It is never stored in the database, never sent to the browser, and there is no field for it in the admin.
+
+Locally: Workers AI has no offline stand-in, and with its binding connected the dev server will not start unless you are logged in to Cloudflare. So plain `pnpm dev` and `pnpm preview` leave it disconnected, and the page tells you so if you press a button. Use `pnpm dev:ai` after `wrangler login`, or put an OpenRouter key in `.dev.vars`. Workers AI calls made from local development are billed like any others.
+
+Limits worth knowing:
+
+- **Not yet run against the real services.** The whole flow is tested against a stand-in server that speaks OpenRouter's API, and the request and reply shapes follow each service's documentation. The first run with real Workers AI or a real OpenRouter key has not happened.
+- **MP3 only.** The audio is cut on MP3 frame boundaries so each piece plays on its own; other formats are not cut yet.
+- **No speaker names.** The default models do not tell speakers apart. Lines come out as `[1:05] text` and names are added by hand.
+- **The page has to stay open** while a transcript is made. The browser asks for one piece at a time, which keeps every request small and shows progress, and a failed piece can be retried from where it stopped.
+- **It makes mistakes.** Names and unusual words are the usual ones in a transcript. Titles, descriptions and chapters are a first draft to check against what was said.
 
 ## Download stats
 
@@ -152,4 +191,5 @@ A pasted WebVTT file works too. Lines with timestamps become clickable on the ep
 - **Feed import** from an existing host.
 - **Sitemap**, people and topic pages.
 - **M4A durations.** MP3 is read automatically; other formats show no duration yet.
+- **More from the AI step.** Speaker names, formats other than MP3, running without the page open, and show notes.
 - **More from the stats.** Listen-through (how far people get), downloads in an episode's first 7 and 30 days, export, and pulling a prefix service's numbers in beside the site's own.

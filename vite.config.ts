@@ -11,7 +11,11 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-			adapter: adapter(),
+			// Workers AI has no local stand-in: the binding always talks to
+			// Cloudflare, which needs `wrangler login` and a connection. Plain
+			// `pnpm dev` therefore leaves it off, so the site runs offline and
+			// logged out. `pnpm dev:ai` turns it on.
+			adapter: adapter({ platformProxy: { remoteBindings: process.env.TALEHOARD_REMOTE_AI === '1' } }),
 			prerender: { entries: [] }
 		})
 	],

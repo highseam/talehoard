@@ -24,3 +24,13 @@ database_id = "00000000-0000-0000-0000-000000000000"
 [[r2_buckets]]
 binding = "BUCKET"
 bucket_name = "talehoard-media"
+
+# Workers AI: transcripts, and suggested titles, descriptions and chapters,
+# from the "Draft from audio" page in the admin. Nothing is sent until someone
+# presses a button there. Billed to this Cloudflare account (there is a free
+# daily allowance). Remove this block to switch it off.
+# To use OpenRouter instead, or as well: `wrangler secret put OPENROUTER_API_KEY`.
+# Optional vars: AI_TRANSCRIBE_MODEL and AI_TEXT_MODEL. A model id starting
+# with @cf/ runs on Workers AI; any other id is sent to OpenRouter.
+[ai]
+binding = "AI"

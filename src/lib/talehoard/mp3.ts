@@ -46,6 +46,8 @@ interface FrameHeader {
 	bitrateKbps: number;
 	mono: boolean;
 	samplesPerFrame: number;
+	/** Size of the whole frame in bytes, header included. */
+	length: number;
 }
 
 function parseFrameHeader(b: Uint8Array, i: number): FrameHeader | null {
@@ -60,7 +62,78 @@ function parseFrameHeader(b: Uint8Array, i: number): FrameHeader | null {
 	const sampleRate = SAMPLE_RATES[version][sampleRateIndex];
 	const bitrateKbps = (version === 3 ? BITRATES_V1_L3 : BITRATES_V2_L3)[bitrateIndex];
 	const mono = ((b[i + 3] >> 6) & 0x03) === 3;
-	return { version, sampleRate, bitrateKbps, mono, samplesPerFrame: version === 3 ? 1152 : 576 };
+	const padding = (b[i + 2] >> 1) & 0x01;
+	const samplesPerFrame = version === 3 ? 1152 : 576;
+	const length = Math.floor(((samplesPerFrame / 8) * bitrateKbps * 1000) / sampleRate) + padding;
+	return { version, sampleRate, bitrateKbps, mono, samplesPerFrame, length };
+}
+
+/** How many frames in a row must line up before a position counts as a frame start. */
+const SYNC_FRAMES = 3;
+
+/**
+ * The first position at or after `from` where audio frames really begin.
+ * Audio data can contain bytes that look like a frame header, so a position
+ * only counts when the frames that follow it line up too. Returns -1 when
+ * there is none in the buffer.
+ */
+export function findFrame(b: Uint8Array, from = 0): number {
+	for (let i = Math.max(0, from); i + 4 <= b.length; i++) {
+		const first = parseFrameHeader(b, i);
+		if (!first) continue;
+		let at = i + first.length;
+		let ok = true;
+		for (let n = 1; n < SYNC_FRAMES; n++) {
+			if (at + 4 > b.length) break; // ran off the buffer: nothing left to contradict it
+			const next = parseFrameHeader(b, at);
+			if (!next || next.sampleRate !== first.sampleRate || next.version !== first.version) {
+				ok = false;
+				break;
+			}
+			at += next.length;
+		}
+		if (ok) return i;
+	}
+	return -1;
+}
+
+export interface FrameRun {
+	/** Offset of the first frame in the buffer, or -1 when there is no audio. */
+	start: number;
+	/** Offset just past the last whole frame that was taken. */
+	end: number;
+	frames: number;
+	/** Playing time of those frames. */
+	seconds: number;
+}
+
+/**
+ * Take whole frames from a buffer, starting at the first real frame at or
+ * after `from` and stopping at the first frame boundary at or after `until`
+ * (or at the last whole frame in the buffer). A cut made this way plays on
+ * its own, and its length in seconds is exact.
+ */
+export function takeFrames(b: Uint8Array, from = 0, until = b.length): FrameRun {
+	const start = findFrame(b, from);
+	if (start === -1) return { start: -1, end: -1, frames: 0, seconds: 0 };
+	let at = start;
+	let frames = 0;
+	let seconds = 0;
+	while (at < until) {
+		const frame = parseFrameHeader(b, at);
+		if (!frame) {
+			// Not a frame: a tag at the end of the file, or damage. Look for the next real one.
+			const next = findFrame(b, at + 1);
+			if (next === -1 || next >= until) break;
+			at = next;
+			continue;
+		}
+		if (at + frame.length > b.length) break; // cut off by the end of the buffer
+		at += frame.length;
+		frames++;
+		seconds += frame.samplesPerFrame / frame.sampleRate;
+	}
+	return { start, end: at, frames, seconds };
 }
 
 function readUint32(b: Uint8Array, i: number): number {
@@ -71,6 +144,20 @@ function tagAt(b: Uint8Array, i: number, tag: string): boolean {
 	if (i + tag.length > b.length) return false;
 	for (let k = 0; k < tag.length; k++) if (b[i + k] !== tag.charCodeAt(k)) return false;
 	return true;
+}
+
+/**
+ * Length of the frame at `i` when it is an encoder's information frame (a
+ * Xing, Info or VBRI header) rather than sound, otherwise 0. That frame
+ * describes the whole file, frame count included, so it does not belong at
+ * the front of a piece cut from the file.
+ */
+export function infoFrameLength(b: Uint8Array, i: number): number {
+	const frame = parseFrameHeader(b, i);
+	if (!frame) return 0;
+	const sideInfo = frame.version === 3 ? (frame.mono ? 17 : 32) : frame.mono ? 9 : 17;
+	const at = i + 4 + sideInfo;
+	return tagAt(b, at, 'Xing') || tagAt(b, at, 'Info') || tagAt(b, i + 4 + 32, 'VBRI') ? frame.length : 0;
 }
 
 /**

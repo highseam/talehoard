@@ -235,6 +235,15 @@
 		</p>
 	</div>
 	<div class="flex shrink-0 items-center gap-2">
+		{#if data.collection.slug === 'episodes'}
+			<a
+				href="/admin/assist/{data.doc.id}"
+				class="rounded-(--radius) border border-(--color-border) px-3 py-1.5 text-sm text-(--color-muted) hover:text-(--color-fg)"
+				title="Transcript, title, description and chapters from the audio"
+			>
+				Draft from audio
+			</a>
+		{/if}
 		{#if data.previewUrl}
 			<button
 				type="button"

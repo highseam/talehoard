@@ -13,6 +13,13 @@ declare global {
 				DB?: D1Database;
 				BUCKET?: R2Bucket;
 				CMS_SECRET?: string;
+				/** Workers AI. Used by "Draft from audio" in the admin. */
+				AI?: import('$lib/talehoard/ai/providers').AiBinding;
+				/** Optional: send the AI work to OpenRouter instead. A secret, never a var. */
+				OPENROUTER_API_KEY?: string;
+				OPENROUTER_BASE_URL?: string;
+				AI_TRANSCRIBE_MODEL?: string;
+				AI_TEXT_MODEL?: string;
 			};
 		}
 	}
