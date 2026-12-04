@@ -3,6 +3,13 @@
 	"version": "0.0.1",
 	"private": true,
 	"description": "A self-hosted podcast site and feed on Cloudflare Workers, built on highseam. Admin, RSS, ranged audio streaming from R2, persistent player, chapters and transcripts.",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/highseam/talehoard.git"
+	},
+	"bugs": {
+		"url": "https://github.com/highseam/talehoard/issues"
+	},
 	"type": "module",
 	"scripts": {
 		"dev": "vite dev",

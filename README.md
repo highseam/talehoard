@@ -81,7 +81,11 @@ pnpm run deploy
 
 Then open `/admin` on the new address and create the first user straight away: until someone does, that page is open to whoever finds it.
 
-**One-click setup.** The repo is laid out for Cloudflare's [Deploy to Cloudflare button](https://developers.cloudflare.com/workers/platform/deploy-buttons/): it reads `wrangler.toml`, creates the database and the bucket in the visitor's own account, and copies the repo into their GitHub. The descriptions it shows beside each resource are in `package.json` under `cloudflare.bindings`. It asks for no secrets. The button itself goes here once the repo is public; it has not been tried yet.
+**One-click setup.**
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/highseam/talehoard)
+
+The button reads `wrangler.toml`, creates the database and the bucket in your own Cloudflare account, and copies the repo into your GitHub. It asks for no secrets. When it finishes, open `/admin` on the new address and create the first user. The descriptions it shows beside each resource are in `package.json` under `cloudflare.bindings`. It has not been through a full run yet.
 
 **The session secret looks after itself.** Logins are signed with a secret. Talehoard makes a random one the first time it is needed and keeps it in the site's own database, so a new install never runs on a value that is printed in a README or an example file. To manage it yourself, set `CMS_SECRET` (16 characters or more: `pnpm exec wrangler secret put CMS_SECRET`). A missing, short or well-known value is ignored in favour of the stored one. Changing the secret signs everyone out.
 
