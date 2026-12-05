@@ -36,6 +36,11 @@
 	let stopping = $state(false);
 	let transcribeError = $state('');
 	const total = audio?.chunks ?? 0;
+	// Audio still at the host an imported show came from. It is read from
+	// there a part at a time; what was learnt about the file on loading goes
+	// back with each part, so that host is asked for nothing twice.
+	const elsewhere = audio?.url ? new URL(audio.url).host : '';
+	const known = audio ? { size: audio.size, audioStart: audio.audioStart } : undefined;
 	const transcriptChanged = $derived(transcript.trim() !== episode.transcript.trim());
 	const enoughToWorkFrom = $derived(transcript.trim().length >= 200);
 
@@ -52,7 +57,7 @@
 		transcribeError = '';
 		try {
 			while (nextPart < total && !stopping) {
-				const request = { index: nextPart, offset, context: carryOver(lines) };
+				const request = { index: nextPart, offset, context: carryOver(lines), file: elsewhere ? known : undefined };
 				type Part = { lines: TranscriptSegment[]; seconds: number };
 				// One quiet retry: a single dropped request should not stop an hour of audio.
 				const part = await post<Part>('transcribe', request).catch(() => post<Part>('transcribe', request));
@@ -197,8 +202,11 @@
 
 			{#if !audio && episode.remoteAudio}
 				<p class="mt-2 text-sm text-(--color-muted)">
-					This episode's audio is still at another host, and only files stored here can be transcribed for now. A
-					transcript pasted below still works for the next step.
+					This episode's audio is still at another host, and it could not be read from there{episode.remoteProblem
+						? `: ${episode.remoteProblem}`
+						: '.'}
+					<a class="underline" href="/admin/import/move">Bringing the audio here</a> makes it readable. A transcript
+					pasted below still works for the next step.
 				</p>
 			{:else if !audio}
 				<p class="mt-2 text-sm text-(--color-muted)">
@@ -226,7 +234,12 @@
 					{:else if episode.transcript.trim()}
 						This episode already has a transcript. Use it as it is, or make a new one from the audio.
 					{:else}
-						The audio is sent in {total} {total === 1 ? 'part' : 'parts'}, one after another.
+						{#if elsewhere}
+							The audio is still at {elsewhere}. It is read from there and sent in {total}
+							{total === 1 ? 'part' : 'parts'}, one after another.
+						{:else}
+							The audio is sent in {total} {total === 1 ? 'part' : 'parts'}, one after another.
+						{/if}
 					{/if}
 				</p>
 				{#if running || (nextPart > 0 && nextPart < total)}

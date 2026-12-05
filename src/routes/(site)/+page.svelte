@@ -1,6 +1,7 @@
 <script lang="ts">
 	import EpisodeRow from '$lib/talehoard/components/EpisodeRow.svelte';
 	import PlayButton from '$lib/talehoard/components/PlayButton.svelte';
+	import { about, summary } from '$lib/talehoard/about';
 	import { platformLabel } from '$lib/talehoard/preset';
 	import { formatDate, formatTime } from '$lib/talehoard/time';
 	import { absolute } from '$lib/talehoard/url';
@@ -20,6 +21,14 @@
 	// "1:03:37" needs more room than "59:05".
 	const lengthWidth = $derived(rest.some((item) => (item.episode.audio?.duration ?? 0) >= 3600) ? 6 : 4);
 	const artwork = $derived(show.artworkUrl ? absolute(data.origin, show.artworkUrl) : null);
+	// The opening of the description sits with the title; the rest opens on request.
+	const blurb = $derived(about(show.description));
+	const oneLine = $derived(summary(show.description));
+	// A list where only some episodes have a picture of their own: the others
+	// take the show's cover, so every title starts at the same place.
+	const mixedArt = $derived(
+		rest.some((item) => item.episode.coverUrl) && rest.some((item) => !item.episode.coverUrl)
+	);
 
 	const jsonLd = $derived(
 		JSON.stringify({
@@ -37,13 +46,13 @@
 
 <svelte:head>
 	<title>{first ? show.title : `All episodes, page ${data.page} | ${show.title}`}</title>
-	<meta name="description" content={show.description} />
+	<meta name="description" content={oneLine} />
 	<link rel="canonical" href="{data.origin}{pageUrl(data.page)}" />
 	{#if data.page > 1}<link rel="prev" href="{data.origin}{pageUrl(data.page - 1)}" />{/if}
 	{#if data.hasNextPage}<link rel="next" href="{data.origin}{pageUrl(data.page + 1)}" />{/if}
 	<meta property="og:type" content="website" />
 	<meta property="og:title" content={show.title} />
-	<meta property="og:description" content={show.description} />
+	<meta property="og:description" content={oneLine} />
 	{#if artwork}<meta property="og:image" content={artwork} />{/if}
 	{@html `<script type="application/ld+json">${jsonLd}</` + `script>`}
 </svelte:head>
@@ -62,7 +71,17 @@
 		{/if}
 		<div class="intro">
 			<h1 class="th-display">{show.title}</h1>
-			{#if show.description}<p class="lede">{show.description}</p>{/if}
+			{#each blurb.lede as paragraph, index (index)}
+				<p class="lede">{paragraph}</p>
+			{/each}
+			{#if blurb.more.length}
+				<details class="about">
+					<summary>More about the show</summary>
+					{#each blurb.more as paragraph, index (index)}
+						<p>{paragraph}</p>
+					{/each}
+				</details>
+			{/if}
 			<p class="subscribe">
 				<span class="th-muted">Listen in</span>
 				{#each show.links as link (link.url)}
@@ -111,7 +130,13 @@
 			{#if first}<h2 class="th-label">Earlier episodes</h2>{/if}
 			<ol class="list" style:--th-number-ch={numberWidth} style:--th-length-ch={lengthWidth}>
 				{#each rest as item (item.episode.id)}
-					<EpisodeRow episode={item.episode} playable={item.playable} locale={show.language} zone={show.timeZone} />
+					<EpisodeRow
+						episode={item.episode}
+						playable={item.playable}
+						locale={show.language}
+						zone={show.timeZone}
+						art={mixedArt ? (show.artworkUrl ?? '') : null}
+					/>
 				{/each}
 			</ol>
 		</section>
@@ -173,7 +198,8 @@
 		display: grid;
 		grid-template-columns: 240px minmax(0, 1fr);
 		gap: 40px;
-		align-items: end;
+		/* The cover starts level with the show's name, however long the text under the name runs. */
+		align-items: start;
 	}
 	.artwork {
 		width: 100%;
@@ -189,6 +215,38 @@
 		max-width: 52ch;
 		font-size: 1.15em;
 		line-height: 1.45;
+		/* A description is typed as plain text: its line breaks are its lists. */
+		white-space: pre-line;
+	}
+	.lede + .lede {
+		margin-top: 0.7em;
+	}
+	.about {
+		margin: 14px 0 0;
+		max-width: 60ch;
+	}
+	.about summary {
+		display: inline-block;
+		cursor: pointer;
+		font-size: var(--th-size-small);
+		font-weight: 600;
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+		list-style: none;
+	}
+	.about summary::-webkit-details-marker {
+		display: none;
+	}
+	.about summary::after {
+		content: ' +';
+	}
+	.about[open] summary::after {
+		content: ' \2212';
+	}
+	.about p {
+		margin: 0.8em 0 0;
+		line-height: 1.55;
+		white-space: pre-line;
 	}
 	.subscribe {
 		display: flex;

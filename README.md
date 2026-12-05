@@ -2,9 +2,13 @@
 
 A self-hosted podcast site and feed that runs on Cloudflare Workers. One deploy gives you an admin, an RSS feed for Apple Podcasts and Spotify, audio served from R2, and a public site with a player that keeps playing as you move between pages.
 
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/highseam/talehoard)
+
+The button sets the site up in your own Cloudflare account and copies this repo into your GitHub. It asks for no secrets and takes about a minute. What it does, and what to do next, is under [Deploy](#deploy).
+
 Built on [highseam](https://highseam.com), which supplies the admin, the database layer and the media library. Talehoard adds everything that is specific to podcasting.
 
-**Status: first working slice (0.0.1).** It runs locally in both `vite dev` and the Workers runtime. It has been deployed for real once, with the one-click button (4 Dec 2026), and taken by hand from an empty site to a published episode. It is not packaged for npm yet. See "Not built yet" below.
+**Status: first working slice (0.0.1).** It runs locally in both `vite dev` and the Workers runtime. It has been deployed for real with the one-click button (first on 4 Dec 2026), taken by hand from an empty site to a published episode, and used to import a 53-episode show from another host. It is not packaged for npm yet. See "Not built yet" below.
 
 ## What works today
 
@@ -71,7 +75,11 @@ Other commands:
 
 ## Deploy
 
-By hand, with wrangler. This path has not been run against a real account yet; the one-click button below has.
+**One-click setup.** The button at the top of this page reads `wrangler.toml`, creates the database and the bucket in your own Cloudflare account, and copies the repo into your GitHub. It asks for no secrets. Name the project, the database and the bucket after your show when the form asks: the suggested names say `talehoard`, and each show needs its own. The descriptions the form shows beside each resource are in `package.json` under `cloudflare.bindings`. On its first full run (4 Dec 2026) it took about a minute from pressing Deploy to a working admin.
+
+When it finishes, open `/admin` on the new address and create the first user straight away: until someone does, that page is open to whoever finds it.
+
+**By hand, with wrangler.** This path has not been run against a real account yet; the button has.
 
 ```sh
 pnpm exec wrangler d1 create talehoard          # paste the id it prints into wrangler.toml
@@ -79,13 +87,7 @@ pnpm exec wrangler r2 bucket create talehoard-media
 pnpm run deploy
 ```
 
-Then open `/admin` on the new address and create the first user straight away: until someone does, that page is open to whoever finds it.
-
-**One-click setup.**
-
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/highseam/talehoard)
-
-The button reads `wrangler.toml`, creates the database and the bucket in your own Cloudflare account, and copies the repo into your GitHub. It asks for no secrets. When it finishes, open `/admin` on the new address and create the first user. Name the project, the database and the bucket after your show when the form asks: the suggested names say `talehoard`, and each show needs its own. The descriptions the form shows beside each resource are in `package.json` under `cloudflare.bindings`. On its first full run (4 Dec 2026) it took about a minute from pressing Deploy to a working admin.
+Then create the first user at `/admin`, as above.
 
 **Your own domain.** A new site answers at the free address Cloudflare gives it, and builds every link from whatever address it is reached at, so there is nothing to set on day one. To use a domain of your own:
 
@@ -173,6 +175,7 @@ Limits worth knowing:
 
 - **Not yet run against the real services.** The whole flow is tested against a stand-in server that speaks OpenRouter's API, and the request and reply shapes follow each service's documentation. The first run with real Workers AI or a real OpenRouter key has not happened.
 - **MP3 only.** The audio is cut on MP3 frame boundaries so each piece plays on its own; other formats are not cut yet.
+- **An imported episode can be transcribed before its audio is moved here.** Each piece is fetched from the old host with a range request, the same kind a podcast app makes when a listener skips ahead. A host that will not answer range requests cannot be read this way, and the page says so; move the audio first. The old host sees these requests and may count them in its download figures. Checked against one host's answers (Podbean) from a browser; not yet run from a deployed site.
 - **No speaker names.** The default models do not tell speakers apart. Lines come out as `[1:05] text` and names are added by hand.
 - **The page has to stay open** while a transcript is made. The browser asks for one piece at a time, which keeps every request small and shows progress, and a failed piece can be retried from where it stopped.
 - **It makes mistakes.** Names and unusual words are the usual ones in a transcript. Titles, descriptions and chapters are a first draft to check against what was said.

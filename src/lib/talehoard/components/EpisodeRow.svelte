@@ -4,6 +4,11 @@
 	 * play, title, date, running time. The thumbnail appears only when an
 	 * episode has artwork of its own, so a show that reuses its cover does not
 	 * get a column of identical pictures.
+	 *
+	 * A list where some episodes have a picture and some do not passes `art`:
+	 * the picture to stand in for the missing ones (the show's cover), or an
+	 * empty string to keep the space when there is none. Without it the titles
+	 * of such a list start at two different places.
 	 */
 	import PlayButton from './PlayButton.svelte';
 	import { isCurrent, player } from '../player.svelte';
@@ -14,8 +19,9 @@
 		episode,
 		playable,
 		locale = 'en',
-		zone = 'UTC'
-	}: { episode: EpisodeView; playable: PlayerEpisode | null; locale?: string; zone?: string } = $props();
+		zone = 'UTC',
+		art = null
+	}: { episode: EpisodeView; playable: PlayerEpisode | null; locale?: string; zone?: string; art?: string | null } = $props();
 
 	const current = $derived(isCurrent(episode.slug));
 </script>
@@ -32,8 +38,10 @@
 		{#if playable}<PlayButton episode={playable} quiet />{/if}
 	</span>
 	<div class="body">
-		{#if episode.coverUrl}
-			<img class="art" src={episode.coverUrl} alt="" width="56" height="56" loading="lazy" />
+		{#if episode.coverUrl || art}
+			<img class="art" src={episode.coverUrl ?? art} alt="" width="56" height="56" loading="lazy" />
+		{:else if art !== null}
+			<span class="art gap" aria-hidden="true"></span>
 		{/if}
 		<div class="text">
 			<h3 class="th-display title"><a href="/episodes/{episode.slug}">{episode.title}</a></h3>
@@ -111,6 +119,10 @@
 	}
 	.art {
 		flex-shrink: 0;
+	}
+	.gap {
+		width: 56px;
+		height: 56px;
 	}
 	.text {
 		min-width: 0;
