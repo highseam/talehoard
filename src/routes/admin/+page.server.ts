@@ -2,6 +2,7 @@ import type { PageServerLoad } from './$types';
 import { getShow, listEpisodes, stores } from '$lib/talehoard/load';
 import { shiftDay, utcDay } from '$lib/talehoard/stats';
 import { readTotal } from '$lib/talehoard/statsStore';
+import { isFreeAddress, isLocalHost } from '$lib/talehoard/url';
 
 interface Step {
 	label: string;
@@ -72,7 +73,17 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 	return {
 		counts,
 		show: { title: show.title, artworkUrl: show.artworkUrl },
-		feedUrl: `${url.origin}/feed.xml`,
+		feedUrl: `${show.siteAddress ?? url.origin}/feed.xml`,
+		address: {
+			/** Where this admin is being used right now. */
+			here: url.origin,
+			/** The show's own address, once it has one. */
+			own: show.siteAddress,
+			/** Here is a domain of the owner's and the show has no address yet: offer to make it the one. */
+			canAdopt: !show.siteAddress && !isFreeAddress(url.hostname) && !isLocalHost(url.hostname),
+			/** Still on the free address, with none of its own. */
+			free: !show.siteAddress && isFreeAddress(url.hostname)
+		},
 		hidden: show.hidden,
 		needsTimeZone: !show.timeZoneSet,
 		steps,

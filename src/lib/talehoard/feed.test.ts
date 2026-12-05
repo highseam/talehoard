@@ -9,6 +9,7 @@ const show: ShowView = {
 	ownerName: 'Maya',
 	ownerEmail: 'hello@example.com',
 	language: 'en',
+	siteAddress: null,
 	timeZone: 'UTC',
 	timeZoneSet: false,
 	category: 'Society & Culture > Philosophy',

@@ -87,6 +87,13 @@ Then open `/admin` on the new address and create the first user straight away: u
 
 The button reads `wrangler.toml`, creates the database and the bucket in your own Cloudflare account, and copies the repo into your GitHub. It asks for no secrets. When it finishes, open `/admin` on the new address and create the first user. Name the project, the database and the bucket after your show when the form asks: the suggested names say `talehoard`, and each show needs its own. The descriptions the form shows beside each resource are in `package.json` under `cloudflare.bindings`. On its first full run (4 Dec 2026) it took about a minute from pressing Deploy to a working admin.
 
+**Your own domain.** A new site answers at the free address Cloudflare gives it, and builds every link from whatever address it is reached at, so there is nothing to set on day one. To use a domain of your own:
+
+1. In Cloudflare, open the site under Workers & Pages, go to Domains and add the domain. Let Cloudflare make the DNS record; a name that already has a CNAME is refused.
+2. Open the admin at the new address. The overview offers one button, "Make this the show's address".
+
+From then on, visitors and podcast apps arriving at any other address are sent to that one, and the feed gives it as the show's home. The admin stays reachable at every address, so a mistake cannot lock you out. The setting is "Site address" in Show settings if you ever need to change it by hand. Do this before submitting the feed to podcast apps: a feed's address is how they know the show.
+
 **The session secret looks after itself.** Logins are signed with a secret. Talehoard makes a random one the first time it is needed and keeps it in the site's own database, so a new install never runs on a value that is printed in a README or an example file. To manage it yourself, set `CMS_SECRET` (16 characters or more: `pnpm exec wrangler secret put CMS_SECRET`). A missing, short or well-known value is ignored in favour of the stored one. Changing the secret signs everyone out.
 
 **A site that is live but not ready.** Tick "Keep this site out of search" in Show settings. Every page then carries a `noindex` tag and header, the feed is sent with the same header and with `<itunes:block>`, and `robots.txt` says why crawling is still allowed: a crawler that is turned away never reads the request not to be listed, so a blocked address can still be listed bare. This is a request, not a lock. Anyone with the address can open the site, and a directory that already lists the show can take a while to drop it.
@@ -114,6 +121,7 @@ src/lib/talehoard/      the framework: everything podcast-specific
   uploadServer.ts       ...the server side: R2 multipart, recording the file
   chapters.ts           chapters pasted as a list of times and titles (tested)
   time.ts               clock times, and release days in the show's time zone (tested)
+  url.ts                the site's own address: its links, and sending other addresses to it (tested)
   editor.ts             the login-and-origin check for the admin's own endpoints
   installSecret.ts      the session secret an install makes for itself (see Deploy)
   stats.ts              download counting rules (pure functions, tested)

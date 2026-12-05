@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { invalidateAll } from '$app/navigation';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -14,6 +15,22 @@
 		const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 		if (zone) void fetch('/admin/timezone', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ zone }) }).catch(() => {});
 	});
+
+	let adopting = $state(false);
+	let adoptError = $state('');
+	async function adopt() {
+		adopting = true;
+		adoptError = '';
+		try {
+			const res = await fetch('/admin/site-address', { method: 'POST' });
+			if (!res.ok) throw new Error((await res.json().catch(() => null))?.message ?? 'That did not save.');
+			await invalidateAll();
+		} catch (err) {
+			adoptError = err instanceof Error ? err.message : 'That did not save.';
+		} finally {
+			adopting = false;
+		}
+	}
 
 	let copied = $state(false);
 	async function copyFeed() {
@@ -124,6 +141,36 @@
 			This is the address you will give Apple Podcasts and Spotify once the steps above are done.
 		{/if}
 	</p>
+	{#if data.address.canAdopt}
+		<div class="mt-4 rounded-(--radius) border border-(--color-primary) px-3 py-3 text-sm">
+			<p>
+				<strong class="font-medium">You are using this site at {data.address.here.replace(/^https?:\/\//, '')}.</strong>
+				Make that the show's address, and visitors and podcast apps that arrive anywhere else are sent here. The feed above moves with it.
+			</p>
+			<button
+				type="button"
+				onclick={adopt}
+				disabled={adopting}
+				class="mt-3 rounded-(--radius) bg-(--color-fg) px-3 py-2 text-sm font-medium text-(--color-bg) disabled:opacity-60"
+			>
+				{adopting ? 'Saving…' : "Make this the show's address"}
+			</button>
+			{#if adoptError}<p class="mt-2 text-(--color-danger)" role="alert">{adoptError}</p>{/if}
+		</div>
+	{:else if data.address.own && data.address.own !== data.address.here}
+		<p class="mt-4 rounded-(--radius) border border-(--color-border) bg-(--color-bg) px-3 py-2 text-sm">
+			<strong class="font-medium">The show's address is {data.address.own.replace(/^https?:\/\//, '')}.</strong>
+			You are in the admin at {data.address.here.replace(/^https?:\/\//, '')}, which keeps working. Visitors and podcast apps that come here are sent on.
+			<a class="underline" href="{data.address.own}/admin">Open the admin there</a>.
+		</p>
+	{:else if data.address.free}
+		<p class="mt-2 text-xs text-(--color-muted)">
+			This is the free address every site starts with. To use a domain of your own, add it to this site in
+			<a class="underline" href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener">Cloudflare</a>
+			(choose this site, then Domains), then open this admin at the new address: there will be one button to press here. Best done before you submit the
+			feed anywhere.
+		</p>
+	{/if}
 	{#if data.hidden}
 		<p class="mt-4 rounded-(--radius) border border-(--color-border) bg-(--color-bg) px-3 py-2 text-sm">
 			<strong class="font-medium">This site is being kept out of search.</strong>

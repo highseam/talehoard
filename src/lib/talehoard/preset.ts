@@ -17,6 +17,7 @@ import type {
 import { DEFAULT_THEME, parseHex, SCHEMES, THEMES } from './themes';
 import { parseTime, validZone } from './time';
 import { chaptersFromText } from './chapters';
+import { siteOrigin } from './url';
 
 export interface PodcastOptions {
 	/** Slug of the image upload collection used for artwork and photos. */
@@ -110,6 +111,7 @@ const isSupportLabel: Check = (value) =>
 	empty(value) || String(value).trim().length <= SUPPORT_LABEL_MAX || `Keep this under ${SUPPORT_LABEL_MAX} characters. Podcast apps cut anything longer.`;
 const isSlug: Check = (value) =>
 	empty(value) || /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(String(value)) || 'Use lowercase letters, numbers and hyphens, like the-crowd';
+const isSiteAddress: Check = (value) => empty(value) || siteOrigin(value) !== null || 'Use the address on its own, like https://podcast.example.com';
 const isZone: Check = (value) => empty(value) || validZone(String(value).trim()) || 'Use a time zone name like Australia/Melbourne or Europe/London';
 const isTime: Check = (value) => empty(value) || parseTime(String(value)) !== null || 'Use a time like 12:30 or 1:02:03';
 const isChapterList: Check = (value) => {
@@ -401,6 +403,17 @@ function showGlobal(media: string): GlobalConfig {
 		fields: [
 			{ name: 'title', type: 'text', required: true, defaultValue: 'My podcast' },
 			{ name: 'description', type: 'textarea', admin: { description: 'What the show is about. Shown in podcast apps.' } },
+			{
+				name: 'siteAddress',
+				label: 'Site address',
+				type: 'text',
+				validate: isSiteAddress,
+				admin: {
+					placeholder: 'https://podcast.example.com',
+					description:
+						"Leave empty and the site works wherever it is reached. Once the show has its own domain (added in Cloudflare), put it here: visitors and podcast apps arriving at any other address are sent to this one, and the feed gives it as the show's home. The admin stays reachable at every address."
+				}
+			},
 			{ name: 'author', type: 'text', admin: { description: 'Who makes it, as listeners should see it' } },
 			{
 				name: 'artwork',

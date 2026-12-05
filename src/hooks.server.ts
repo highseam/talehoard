@@ -3,6 +3,8 @@ import { env as privateEnv } from '$env/dynamic/private';
 import { createCMSHandle } from 'highseam/server/index.js';
 import cmsConfig from './cms.config';
 import { installSecret, usableSecret } from '$lib/talehoard/installSecret';
+import { getShow, stores } from '$lib/talehoard/load';
+import { elsewhere } from '$lib/talehoard/url';
 
 const cms = createCMSHandle(cmsConfig) as Handle;
 
@@ -19,5 +21,18 @@ export const handle: Handle = async ({ event, resolve }) => {
 		const patched = new Proxy(env, { get: (target, key) => (key === 'CMS_SECRET' ? secret : Reflect.get(target, key)) });
 		event.platform = { ...event.platform, env: patched } as App.Platform;
 	}
-	return cms({ event, resolve });
+	return cms({
+		event,
+		resolve: async (inner, options) => {
+			// A show with its own address: public reading that arrives anywhere else goes there.
+			// Skipped for the admin and the API before the show is even read (see `elsewhere`).
+			const path = inner.url.pathname;
+			if (inner.locals.cms && path !== '/admin' && !path.startsWith('/admin/') && !path.startsWith('/api/')) {
+				const show = await getShow(stores(inner.locals, inner.platform)).catch(() => null);
+				const target = elsewhere(inner.url, inner.request.method, show?.siteAddress ?? null);
+				if (target) return new Response(null, { status: 301, headers: { location: target, 'cache-control': 'public, max-age=300' } });
+			}
+			return resolve(inner, options);
+		}
+	});
 };

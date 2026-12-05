@@ -10,8 +10,8 @@ export const GET: RequestHandler = async ({ locals, platform, url }) => {
 	const xml = buildFeed({
 		show,
 		episodes,
-		siteUrl: url.origin,
-		feedUrl: `${url.origin}/feed.xml`
+		siteUrl: show.siteAddress ?? url.origin,
+		feedUrl: `${show.siteAddress ?? url.origin}/feed.xml`
 	});
 	return new Response(xml, {
 		headers: {

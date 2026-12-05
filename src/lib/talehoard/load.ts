@@ -13,6 +13,7 @@ import { parseTime, releaseInstant, validZone } from './time';
 import { parseTranscript } from './transcript';
 import { chaptersFromText } from './chapters';
 import { smartQuotes } from './typeset';
+import { siteOrigin } from './url';
 import type {
 	AudioView,
 	ChapterView,
@@ -240,6 +241,7 @@ async function readShow({ cms }: Stores): Promise<ShowView> {
 		ownerName: text(doc.ownerName),
 		ownerEmail: text(doc.ownerEmail),
 		language: text(doc.language) ?? 'en',
+		siteAddress: siteOrigin(doc.siteAddress),
 		timeZone: validZone(zone) ? zone : 'UTC',
 		timeZoneSet: validZone(zone),
 		category: category ? (subcategory ? `${category} > ${subcategory}` : category) : null,

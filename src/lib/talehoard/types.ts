@@ -84,6 +84,8 @@ export interface ShowView {
 	ownerName: string | null;
 	ownerEmail: string | null;
 	language: string;
+	/** The show's own address ("https://podcast.example.com"), once it has one; null means wherever it is reached. */
+	siteAddress: string | null;
 	/** IANA zone that decides which day a release date means; UTC until one is known. */
 	timeZone: string;
 	/** False until a zone has been saved, so the admin can offer the browser's. */

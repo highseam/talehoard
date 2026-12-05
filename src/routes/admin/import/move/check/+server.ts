@@ -1,4 +1,5 @@
 import { error, json } from '@sveltejs/kit';
+import { siteOrigin } from '$lib/talehoard/url';
 import type { RequestHandler } from './$types';
 import { requireEditor } from '$lib/talehoard/editor';
 import { checkRedirect } from '$lib/talehoard/import/move';
@@ -12,5 +13,5 @@ export const POST: RequestHandler = async (event) => {
 	const user = requireEditor(event);
 	const show = await event.locals.cms.findGlobal({ user }, 'show', { depth: 0 });
 	if (typeof show.importedFrom !== 'string' || !show.importedFrom) error(400, 'This show was not imported from a feed.');
-	return json(await checkRedirect(show.importedFrom, `${event.url.origin}/feed.xml`));
+	return json(await checkRedirect(show.importedFrom, `${siteOrigin(show.siteAddress) ?? event.url.origin}/feed.xml`));
 };
