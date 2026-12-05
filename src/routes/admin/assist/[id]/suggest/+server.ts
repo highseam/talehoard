@@ -13,7 +13,7 @@ import { parseTranscript } from '$lib/talehoard/transcript';
  */
 export const POST: RequestHandler = async (event) => {
 	const episode = await loadAssistEpisode(event, event.params.id);
-	const engine = writer(aiEnv(event));
+	const engine = writer(await aiEnv(event));
 	if (!engine) error(503, 'No writing service is set up.');
 
 	const body = (await event.request.json().catch(() => ({}))) as Record<string, unknown>;

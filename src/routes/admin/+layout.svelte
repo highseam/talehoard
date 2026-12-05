@@ -15,7 +15,7 @@
 	}
 
 	// This frame is Talehoard's own, not highseam's AdminShell (1.9.0): the shell
-	// has no place for an app's own pages (Overview, Downloads, Import). Its
+	// has no place for an app's own pages (Overview, Downloads, Import, AI connection). Its
 	// jump-to palette is a separate component, so that much is used here.
 	let paletteOpen = $state(false);
 
@@ -35,7 +35,7 @@
 <Toasts />
 {#if data.user}<CommandPalette bind:open={paletteOpen} collections={data.collections} globals={data.globals} />{/if}
 {#snippet links()}
-				{#each [{ href: '/admin', label: 'Overview', active: page.url.pathname === '/admin' }, { href: '/admin/stats', label: 'Downloads', active: isActive('stats') }, { href: '/admin/import', label: 'Import', active: isActive('import') }] as link (link.href)}
+				{#each [{ href: '/admin', label: 'Overview', active: page.url.pathname === '/admin' }, { href: '/admin/stats', label: 'Downloads', active: isActive('stats') }, { href: '/admin/import', label: 'Import', active: isActive('import') }, { href: '/admin/ai', label: 'AI connection', active: isActive('ai') }] as link (link.href)}
 					<a
 						href={link.href}
 						aria-current={link.active ? 'page' : undefined}

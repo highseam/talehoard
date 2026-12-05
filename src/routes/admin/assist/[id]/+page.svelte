@@ -43,6 +43,14 @@
 	// back with each part, so that host is asked for nothing twice.
 	const elsewhere = audio?.url ? new URL(audio.url).host : '';
 	const known = audio ? { size: audio.size, audioStart: audio.audioStart } : undefined;
+	// A rough price before the button is pressed, where the service lists a flat one.
+	const cost = $derived.by(() => {
+		const dollars = data.ai.transcribe?.cost;
+		if (!dollars) return '';
+		const cents = Math.round(dollars * 100);
+		if (cents < 1) return 'Less than 1 US cent at the listed price.';
+		return `About ${cents} US ${cents === 1 ? 'cent' : 'cents'} at the listed price.`;
+	});
 	const transcriptChanged = $derived(transcript.trim() !== episode.transcript.trim());
 	const enoughToWorkFrom = $derived(transcript.trim().length >= 200);
 
@@ -204,14 +212,14 @@
 			</p>
 			<ul class="mt-3 max-w-prose list-disc space-y-2 pl-5 text-(--color-muted)">
 				<li>
+					<span class="text-(--color-fg)">OpenRouter.</span>
+					<a class="underline underline-offset-4" href="/admin/ai">Connect it under AI connection</a>: you approve it on
+					OpenRouter’s site and come straight back. No key to copy.
+				</li>
+				<li>
 					<span class="text-(--color-fg)">Workers AI.</span> Add an AI binding named
 					<code class="font-mono text-(--color-fg)">AI</code> to <code class="font-mono text-(--color-fg)">wrangler.toml</code>
 					and deploy. There is no key to manage.
-				</li>
-				<li>
-					<span class="text-(--color-fg)">OpenRouter.</span> Run
-					<code class="font-mono text-(--color-fg)">wrangler secret put OPENROUTER_API_KEY</code>. Locally, put the same
-					name in <code class="font-mono text-(--color-fg)">.dev.vars</code>.
 				</li>
 			</ul>
 		</section>
@@ -220,7 +228,10 @@
 			<div class="flex flex-wrap items-baseline justify-between gap-2">
 				<h2 id="transcript" class="font-semibold">1. Transcript</h2>
 				{#if data.ai.transcribe}
-					<p class="text-xs text-(--color-muted)">{data.ai.transcribe.supplier}, {data.ai.transcribe.model}</p>
+					<p class="text-xs text-(--color-muted)">
+						{data.ai.transcribe.supplier}, {data.ai.transcribe.model} ·
+						<a class="underline underline-offset-2" href="/admin/ai">change</a>
+					</p>
 				{/if}
 			</div>
 
@@ -244,7 +255,8 @@
 				</p>
 			{:else if !data.ai.transcribe}
 				<p class="mt-2 text-sm text-(--color-muted)">
-					No transcription service is set up. A transcript pasted below still works for the next step.
+					No transcription service is set up; <a class="underline underline-offset-4" href="/admin/ai">AI connection</a>
+					is where to add one. A transcript pasted below still works for the next step.
 				</p>
 			{:else}
 				<p class="mt-2 text-sm text-(--color-muted)">
@@ -270,6 +282,7 @@
 						{:else}
 							The audio is sent in {total} {total === 1 ? 'part' : 'parts'}, one after another.
 						{/if}
+						{#if cost}{cost}{/if}
 					{/if}
 				</p>
 				{#if running || (nextPart > 0 && nextPart < total)}
@@ -323,12 +336,18 @@
 			<div class="flex flex-wrap items-baseline justify-between gap-2">
 				<h2 id="suggestions" class="font-semibold">2. Title, description and chapters</h2>
 				{#if data.ai.write}
-					<p class="text-xs text-(--color-muted)">{data.ai.write.supplier}, {data.ai.write.model}</p>
+					<p class="text-xs text-(--color-muted)">
+						{data.ai.write.supplier}, {data.ai.write.model} ·
+						<a class="underline underline-offset-2" href="/admin/ai">change</a>
+					</p>
 				{/if}
 			</div>
 
 			{#if !data.ai.write}
-				<p class="mt-2 text-sm text-(--color-muted)">No writing service is set up.</p>
+				<p class="mt-2 text-sm text-(--color-muted)">
+					No writing service is set up; <a class="underline underline-offset-4" href="/admin/ai">AI connection</a> is where
+					to add one.
+				</p>
 			{:else}
 				<p class="mt-2 text-sm text-(--color-muted)">
 					{#if !enoughToWorkFrom}

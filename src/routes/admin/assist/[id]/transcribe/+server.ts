@@ -27,7 +27,7 @@ export const POST: RequestHandler = async (event) => {
 	if (!audio && episode.remoteProblem) error(502, episode.remoteProblem);
 	if (!audio) error(400, 'This episode has no audio file of its own.');
 	if (!audio.mp3) error(400, 'Only MP3 files can be transcribed for now.');
-	const engine = transcriber(aiEnv(event));
+	const engine = transcriber(await aiEnv(event));
 	if (!engine) error(503, 'No transcription service is set up.');
 
 	const index = Number(body.index);

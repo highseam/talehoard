@@ -13,6 +13,7 @@ import { id3v2Size, type RangeReader } from '../mp3';
 import { parseTime } from '../time';
 import { chunkBytesFor, chunkCount, type AudioFile } from './chunks';
 import type { AiEnv } from './providers';
+import { readConnection, withConnection } from './connection';
 import { RemoteProblem, remoteReader, remoteStart } from './remote';
 
 export interface AssistAudio extends AudioFile {
@@ -65,9 +66,15 @@ const asDoc = (value: unknown): Doc | null =>
 	value && typeof value === 'object' && 'id' in value ? (value as Doc) : null;
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
 
-/** The AI settings the Worker was started with. */
-export function aiEnv(event: RequestEvent): AiEnv | undefined {
-	return event.platform?.env;
+/**
+ * The AI settings this request works with: the Worker's environment, with
+ * the connection made in the admin filling what the environment leaves unset.
+ */
+export async function aiEnv(event: RequestEvent): Promise<AiEnv | undefined> {
+	const env = event.platform?.env;
+	if (!env) return undefined;
+	if (!env.DB) return withConnection(env, null);
+	return withConnection(env, await readConnection(env.DB, env.CMS_SECRET));
 }
 
 /** Reads the episode's audio from wherever it is: this site's storage, or the host it still plays from. */

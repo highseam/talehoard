@@ -11,8 +11,9 @@
  * and writing uses OpenRouter when a key is set, since that is why someone
  * adds one.
  *
- * Keys live in Worker secrets (`wrangler secret put`, or `.dev.vars` locally).
- * They are never stored in the database and never shown in the admin.
+ * The OpenRouter key comes from the Worker's environment (`wrangler secret
+ * put`, or `.dev.vars` locally) or, where that is unset, from the connection
+ * made in the admin (see connection.ts). Either way it stays on the server.
  */
 
 /** The part of the Workers AI binding that is used here. */
@@ -36,6 +37,21 @@ export const DEFAULTS = {
 	openRouterText: 'openrouter/auto',
 	openRouterBase: 'https://openrouter.ai/api/v1'
 } as const;
+
+/**
+ * What a minute of audio costs to transcribe, in US dollars, where the
+ * supplier lists a flat price. Used for a rough "about N cents" before a run,
+ * never for billing. Read from Cloudflare's model page on 5 Dec 2026.
+ */
+export const LISTED_PER_AUDIO_MINUTE: Record<string, number> = {
+	'@cf/openai/whisper-large-v3-turbo': 0.000513
+};
+
+/** A rough cost for `seconds` of audio on `model`, in US dollars, or null when no price is known. */
+export function roughCost(model: string, seconds: number | null | undefined): number | null {
+	const rate = LISTED_PER_AUDIO_MINUTE[model];
+	return rate && seconds && seconds > 0 ? (seconds / 60) * rate : null;
+}
 
 export interface TimedText {
 	/** Seconds from the start of the piece that was sent. */
@@ -208,7 +224,7 @@ async function openRouterFailure(response: Response): Promise<AiError> {
 	} catch {
 		// no readable body
 	}
-	const hint = response.status === 401 ? ' Check the OPENROUTER_API_KEY secret.' : '';
+	const hint = response.status === 401 ? ' Check the key: AI connection in the admin, or the OPENROUTER_API_KEY secret.' : '';
 	return new AiError(`OpenRouter answered ${response.status}${detail}.${hint}`);
 }
 

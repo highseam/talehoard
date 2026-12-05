@@ -113,7 +113,8 @@ src/lib/talehoard/      the framework: everything podcast-specific
   audio.ts              range-aware streaming from R2
   mp3.ts                duration from the file header
   ai/                   Draft from audio: MP3 pieces, the two AI suppliers,
-                        transcript shaping, the suggestion prompt and its checks
+                        transcript shaping, the suggestion prompt and its checks,
+                        and the AI connection kept by the admin
   import/               feed import: a forgiving XML reader, RSS → plain data,
                         show notes HTML → rich text, the mapping to episode
                         fields (all pure, tested), and the server side that saves
@@ -160,14 +161,25 @@ It runs on your own account with either of two services:
 
 | | Workers AI | OpenRouter |
 | --- | --- | --- |
-| Set up | The `[ai]` binding in `wrangler.toml` (already there) | `wrangler secret put OPENROUTER_API_KEY` |
-| Key to manage | None | One, kept as a Worker secret |
+| Set up | The `[ai]` binding in `wrangler.toml` (already there) | **AI connection** in the admin, or `wrangler secret put OPENROUTER_API_KEY` |
+| Key to manage | None | One, on your OpenRouter account |
 | Default speech model | `@cf/openai/whisper-large-v3-turbo` | `openai/whisper-large-v3` |
 | Default writing model | `@cf/zai-org/glm-4.7-flash` | `openrouter/auto` |
 
-With both set up, transcription goes to Workers AI and writing goes to OpenRouter. To choose models, set `AI_TRANSCRIBE_MODEL` and `AI_TEXT_MODEL` (as `[vars]` in `wrangler.toml`, or in `.dev.vars`). A model id that starts with `@cf/` runs on Workers AI; any other id is sent to OpenRouter. `OPENROUTER_BASE_URL` points the OpenRouter calls at another endpoint that speaks the same API, such as a Cloudflare AI Gateway.
+With both set up, transcription goes to Workers AI and writing goes to OpenRouter.
 
-The key is read from the Worker's secrets. It is never stored in the database, never sent to the browser, and there is no field for it in the admin.
+**Connecting OpenRouter from the admin.** The **AI connection** page has a Connect OpenRouter button. It sends you to OpenRouter, where you approve a key for this site while signed in to your own account, and brings you back; no key is copied and your OpenRouter password is never typed into the site. A key made by hand can be pasted instead. The same page has a Test button (does the key work, and what is left on its limit), links to the key's own pages at OpenRouter (what it has spent; set a spending limit or delete it), and the choice of which service does the transcripts and which the writing. Disconnecting makes the site forget the key; it does not delete the key at OpenRouter, and the page says where to do that.
+
+How the key is kept, and what that is worth:
+
+- It is stored in the site's database in a table that is not part of the CMS, so the REST API cannot return it, and it is never sent to a browser. The admin shows only its last four characters.
+- It is encrypted with a key made from the site's session secret. On a one-click install that secret was made by Talehoard and lives in the same database, so the encryption keeps the key out of a table view or an export but does not protect it from someone who holds the whole database or the Cloudflare account. Set `CMS_SECRET` as a Worker secret and the database alone is no longer enough to read it. (Changing `CMS_SECRET` later makes the stored key unreadable; the page says so and asks you to connect again.)
+- Talehoard has no roles yet: everyone who can log in to the admin can connect, disconnect and choose services. Nobody can read the key back.
+- Give the key a spending limit at OpenRouter. It is the one protection that holds whatever else goes wrong.
+
+**Or in the environment.** `OPENROUTER_API_KEY` as a Worker secret (or in `.dev.vars` locally) does the same job and wins over anything stored in the admin; the page then shows the connection as managed there. To choose models that way, set `AI_TRANSCRIBE_MODEL` and `AI_TEXT_MODEL` (as `[vars]` in `wrangler.toml`, or in `.dev.vars`). A model id that starts with `@cf/` runs on Workers AI; any other id is sent to OpenRouter. `OPENROUTER_BASE_URL` points the OpenRouter calls at another endpoint that speaks the same API, such as a Cloudflare AI Gateway; with one of those there is no Connect button, and a key is pasted.
+
+The Connect flow has been run against a stand-in for OpenRouter that checks the request the way OpenRouter's documentation describes. It has not been run against OpenRouter itself yet.
 
 Locally: Workers AI has no offline stand-in, and with its binding connected the dev server will not start unless you are logged in to Cloudflare. So plain `pnpm dev` and `pnpm preview` leave it disconnected, and the page tells you so if you press a button. Use `pnpm dev:ai` after `wrangler login`, or put an OpenRouter key in `.dev.vars`. Workers AI calls made from local development are billed like any others.
 

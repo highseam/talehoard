@@ -9,7 +9,8 @@
 
 # Optional: "Draft from audio" in the admin, through OpenRouter.
 # Without these, that page uses Workers AI, which only works locally under
-# `pnpm dev:ai` (after `wrangler login`).
+# `pnpm dev:ai` (after `wrangler login`). The same connection can be made from
+# the admin instead (AI connection); what is set here wins over that.
 # OPENROUTER_API_KEY=
 # AI_TRANSCRIBE_MODEL=openai/whisper-large-v3
 # AI_TEXT_MODEL=openrouter/auto
