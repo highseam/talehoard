@@ -163,6 +163,12 @@
 			You are in the admin at {data.address.here.replace(/^https?:\/\//, '')}, which keeps working. Visitors and podcast apps that come here are sent on.
 			<a class="underline" href="{data.address.own}/admin">Open the admin there</a>.
 		</p>
+	{:else if data.address.own}
+		<p class="mt-2 text-xs text-(--color-muted)">
+			<strong class="font-medium text-(--color-fg)">{data.address.own.replace(/^https?:\/\//, '')} is the show's address.</strong>
+			Visitors and podcast apps that arrive at any other address are sent here. Change it in
+			<a class="underline" href="/admin/globals/show">Show settings</a>.
+		</p>
 	{:else if data.address.free}
 		<p class="mt-2 text-xs text-(--color-muted)">
 			This is the free address every site starts with. To use a domain of your own, add it to this site in
