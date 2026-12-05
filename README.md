@@ -206,7 +206,11 @@ Limits worth knowing:
 - **Its website.** A podcast's own page names its feed, and that is followed.
 - **The feed address itself,** or a feed saved as a file from the old host.
 
-A Spotify link will not do: Spotify does not say where a show's feed lives. Then it brings the episodes across ten at a time, with a progress bar and a Stop button.
+A Spotify link will not do: Spotify does not say where a show's feed lives.
+
+Apple's directory is asked from your browser, not from the site: Apple answers a person's browser and turns a server away.
+
+An import leaves "Keep this site out of search for now" ticked. The show is already public at its current host, and until it moves here a second listed copy helps nobody. Untick it there, or later in Show settings. Then it brings the episodes across ten at a time, with a progress bar and a Stop button.
 
 What comes across:
 

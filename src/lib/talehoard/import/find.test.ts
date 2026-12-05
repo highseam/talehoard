@@ -145,6 +145,8 @@ describe('findFeed', () => {
 		const search = 'https://itunes.apple.com/search?media=podcast&entity=podcast&limit=8&term=Nobody%20at%20all';
 		expect((await problem('Nobody at all', { [search]: '{"resultCount":0,"results":[]}' }))?.[0]).toBe(404);
 		expect((await problem('https://podcasts.apple.com/us/podcast/x/id1865971253', { [lookup]: '{"resultCount":0,"results":[]}' }))?.[1]).toContain('without a feed address');
+		// Apple turning the server away (it does: 403 to a Worker) is said plainly, with what to try.
+		expect(await problem('https://podcasts.apple.com/us/podcast/x/id1865971253')).toEqual([502, 'Apple’s directory would not answer this site. Paste the show’s website or its feed address instead.']);
 		// A page that names a feed on a private address is not followed there.
 		expect((await problem('https://show.example.com/', { 'https://show.example.com/': '<link rel="alternate" type="application/rss+xml" href="http://127.0.0.1/feed">' }))?.[1]).toContain('does not point to one');
 	});

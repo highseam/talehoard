@@ -120,25 +120,6 @@ export async function fetchFeed(address: URL, doFetch?: typeof fetch): Promise<{
 	return { xml: new TextDecoder('utf-8').decode(file.bytes), url: file.url };
 }
 
-/**
- * Apple's podcast directory, asked where a show's feed is: by the show's id
- * (from its Apple Podcasts link) or by name. No key is needed. Returns the
- * shows found that have a feed address; throws FetchProblem if Apple cannot
- * be reached.
- */
-export async function askApple(by: { id: string } | { term: string }, doFetch?: typeof fetch): Promise<Candidate[]> {
-	const address =
-		'id' in by
-			? new URL(`https://itunes.apple.com/lookup?id=${encodeURIComponent(by.id)}&entity=podcast`)
-			: new URL(`https://itunes.apple.com/search?media=podcast&entity=podcast&limit=8&term=${encodeURIComponent(by.term)}`);
-	const file = await fetchBytes(address, { maxBytes: 512 * 1024, timeoutMs: 10_000, accept: 'application/json, text/javascript, */*;q=0.5', fetch: doFetch });
-	try {
-		return candidatesFromApple(JSON.parse(new TextDecoder('utf-8').decode(file.bytes)));
-	} catch {
-		throw new FetchProblem('Apple’s directory sent back something unreadable.');
-	}
-}
-
 /** Why a feed could not be found, in words fit to show, with the status to answer with. */
 export class FindProblem extends Error {
 	constructor(
@@ -146,6 +127,32 @@ export class FindProblem extends Error {
 		message: string
 	) {
 		super(message);
+	}
+}
+
+/**
+ * Apple's podcast directory, asked where a show's feed is: by the show's id
+ * (from its Apple Podcasts link) or by name. No key is needed. Returns the
+ * shows found that have a feed address; throws FetchProblem if Apple cannot
+ * be reached, FindProblem (with what to try instead) if Apple will not answer.
+ */
+export async function askApple(by: { id: string } | { term: string }, doFetch?: typeof fetch): Promise<Candidate[]> {
+	const address =
+		'id' in by
+			? new URL(`https://itunes.apple.com/lookup?id=${encodeURIComponent(by.id)}&entity=podcast`)
+			: new URL(`https://itunes.apple.com/search?media=podcast&entity=podcast&limit=8&term=${encodeURIComponent(by.term)}`);
+	let file;
+	try {
+		file = await fetchBytes(address, { maxBytes: 512 * 1024, timeoutMs: 10_000, accept: 'application/json, text/javascript, */*;q=0.5', fetch: doFetch });
+	} catch (err) {
+		// Apple answers a person's browser and often not a server (403 from a Worker). The import page asks from the browser first; this is the fallback.
+		if (err instanceof FetchProblem) throw new FindProblem(502, 'Apple’s directory would not answer this site. Paste the show’s website or its feed address instead.');
+		throw err;
+	}
+	try {
+		return candidatesFromApple(JSON.parse(new TextDecoder('utf-8').decode(file.bytes)));
+	} catch {
+		throw new FetchProblem('Apple’s directory sent back something unreadable.');
 	}
 }
 
@@ -286,13 +293,23 @@ export async function importShow(
 	event: RequestEvent,
 	show: FeedShow,
 	feedUrl: string | null,
-	details: boolean
+	details: boolean,
+	/**
+	 * Keep this site out of search while the show still lives at its old host.
+	 * An import makes a second copy of a show that is already public; until it
+	 * moves here, two listed copies help nobody and confuse directories.
+	 */
+	hide = false
 ): Promise<ShowResult> {
 	const { cms, user } = event.locals;
 	const current = await cms.findGlobal({ user }, 'show', { depth: 0 });
 	const fromFeed = showFields(show);
 	const next: Record<string, unknown> = {};
 	const changed: string[] = [];
+	if (hide && current.hidden !== true) {
+		next.hidden = true;
+		changed.push('kept out of search');
+	}
 	const set = (key: string, value: unknown) => {
 		if (JSON.stringify(current[key] ?? null) === JSON.stringify(value ?? null)) return;
 		next[key] = value;

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
 	import type { PageData } from './$types';
+	import { candidatesFromApple, lead } from '$lib/talehoard/import/find';
 	import type { ImportOptions } from '$lib/talehoard/import/plan';
 	import type { FeedEpisode, FeedShow } from '$lib/talehoard/import/rss';
 	import type { EpisodeResult, ShowResult } from '$lib/talehoard/import/server';
@@ -99,14 +100,73 @@
 		event.preventDefault();
 		const typed = address.trim();
 		if (!typed) return;
-		// Sent as typed: the server works out whether it is a feed, a link to the show, or its name.
-		void read({ url: typed });
+		void findShow(typed);
+	}
+
+	/**
+	 * Apple's podcast directory, asked from this browser. Apple turns away the
+	 * same question when a site's server asks it (403 from a Worker, seen on the
+	 * first real import), and answers a person's browser. Null means it could
+	 * not be asked from here, and the server should try.
+	 */
+	async function askApple(by: { id: string } | { term: string }): Promise<Candidate[] | null> {
+		const url =
+			'id' in by
+				? `https://itunes.apple.com/lookup?id=${encodeURIComponent(by.id)}&entity=podcast`
+				: `https://itunes.apple.com/search?media=podcast&entity=podcast&limit=8&term=${encodeURIComponent(by.term)}`;
+		try {
+			const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+			return response.ok ? candidatesFromApple(await response.json()) : null;
+		} catch {
+			return null;
+		}
+	}
+
+	let looking = $state(false);
+	/** Set when the feed was found by asking Apple from this browser. */
+	let viaHere = $state<'apple' | null>(null);
+
+	/** From whatever was typed (a name, an Apple link, a website, a feed address) to the feed. */
+	async function findShow(typed: string) {
+		if (reading || running || looking) return;
+		viaHere = null;
+		const found = lead(typed);
+		if (found?.kind === 'apple' || found?.kind === 'name') {
+			looking = true;
+			readError = '';
+			candidates = [];
+			feed = null;
+			const shows = await askApple(found.kind === 'apple' ? { id: found.id } : { term: found.term });
+			looking = false;
+			if (shows && !shows.length) {
+				readError =
+					found.kind === 'apple'
+						? 'Apple lists that show without a feed address, so it cannot be read from there. Paste the feed address from your current host instead.'
+						: `Nothing called “${found.term}” turned up in Apple’s directory. Paste the show’s website or its feed address instead.`;
+				return;
+			}
+			if (shows && found.kind === 'name') {
+				candidates = shows;
+				candidatesFrom = 'apple';
+				return;
+			}
+			if (shows) {
+				viaHere = 'apple';
+				address = shows[0].feedUrl;
+				return read({ url: shows[0].feedUrl });
+			}
+			// Apple could not be asked from this browser: let the server try.
+		}
+		// Sent as typed: the server works out whether it is a feed or a page that names one.
+		return read({ url: typed });
 	}
 
 	// --- 2. What to bring across ----------------------------------------------
 	/** Whether the show was still untouched when the feed was read; the import itself changes that. */
 	let blankAtRead = $state(false);
 	let useDetails = $state(false);
+	/** On unless the person says otherwise: an imported show is already public somewhere else. */
+	let keepHidden = $state(true);
 	let publish = $state(true);
 	let chaptersFromNotes = $state(true);
 	let fetchExtras = $state(true);
@@ -160,7 +220,7 @@
 		runError = '';
 		try {
 			if (!showResult) {
-				showResult = await post<ShowResult>('show', { show: feed.show, feedUrl: feed.feedUrl, details: useDetails });
+				showResult = await post<ShowResult>('show', { show: feed.show, feedUrl: feed.feedUrl, details: useDetails, hide: keepHidden });
 			}
 			while (queue.length && !stopping) {
 				const batch = queue.slice(0, BATCH);
@@ -227,8 +287,8 @@
 				bind:value={address}
 				disabled={reading || running}
 			/>
-			<button type="submit" class={feed ? secondary : primary} disabled={reading || running || !address.trim()}>
-				{reading ? 'Looking…' : feed ? 'Read again' : 'Find the show'}
+			<button type="submit" class={feed ? secondary : primary} disabled={reading || looking || running || !address.trim()}>
+				{reading || looking ? 'Looking…' : feed ? 'Read again' : 'Find the show'}
 			</button>
 		</form>
 		<p class="mt-3 text-sm text-(--color-muted)">
@@ -268,6 +328,7 @@
 							class={secondary}
 							disabled={reading || running}
 							onclick={() => {
+								viaHere = candidatesFrom === 'apple' ? 'apple' : null;
 								address = candidate.feedUrl;
 								void read({ url: candidate.feedUrl });
 							}}
@@ -281,9 +342,9 @@
 				<p class="mt-2 text-xs text-(--color-muted)">From Apple's podcast directory. Not there? Paste the show's website or its feed address instead.</p>
 			{/if}
 		{/if}
-		{#if feed?.via && feed.feedUrl}
+		{#if feed?.feedUrl && (feed.via ?? viaHere)}
 			<p class="mt-3 text-sm text-(--color-muted)">
-				Found the feed {feed.via === 'apple' ? 'through Apple Podcasts' : 'named on that page'}:
+				Found the feed {(feed.via ?? viaHere) === 'apple' ? 'through Apple Podcasts' : 'named on that page'}:
 				<span class="font-mono text-xs text-(--color-fg)">{feed.feedUrl}</span>
 			</p>
 		{/if}
@@ -350,6 +411,16 @@
 
 			<fieldset class="mt-5 space-y-3 text-sm" disabled={started}>
 				<legend class="sr-only">Options</legend>
+				<label class="flex gap-3">
+					<input type="checkbox" class={check} bind:checked={keepHidden} />
+					<span>
+						<span class="font-medium">Keep this site out of search for now</span>
+						<span class="block text-(--color-muted)">
+							The show is already public at its current host. Until you move it here, this copy asks search engines and podcast directories
+							not to list it, so there are not two of the same show. Turn it off in Show settings when you move.
+						</span>
+					</span>
+				</label>
 				<label class="flex gap-3">
 					<input type="checkbox" class={check} bind:checked={useDetails} />
 					<span>
