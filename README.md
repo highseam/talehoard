@@ -12,7 +12,7 @@ Built on [highseam](https://highseam.com), which supplies the admin, the databas
 - **Live preview.** The episode form has a preview pane showing the real page. Text follows as you type; audio, artwork and people update on save.
 - **Plain-language validation** on times, web addresses, slugs, language codes and colours.
 - **Two kinds of episode.** Hosted episodes carry your own audio and appear in your feed. External ones are appearances on someone else's show: an embed and listen links, kept out of your feed.
-- **Import from a feed.** Give `/admin/import` the RSS address of a show at another host and it brings across the show's details and every episode, with notes, release dates, chapters, credits and (where the feed links them) transcripts. Audio stays at the old host until you move it, so the site works the moment the import ends. See [Import a show](#import-a-show).
+- **Import from a feed.** Give `/admin/import` a show at another host (its name, its Apple Podcasts link, its website or its feed address; it finds the feed from any of them) and it brings across the show's details and every episode, with notes, release dates, chapters, credits and (where the feed links them) transcripts. Audio stays at the old host until you move it, so the site works the moment the import ends. See [Import a show](#import-a-show).
 - **Move a show here.** One button copies every imported episode's audio (and cover) from the old host into your own storage, a few at a time, and can be stopped and carried on. Then a short checklist sends listeners over: the address to give the old host, a check that its redirect has taken, and the two feed settings that finish the job. See [Move a show here](#move-a-show-here).
 - **RSS feed** at `/feed.xml`, with the iTunes tags directories require and the Podcasting 2.0 tags for transcripts, chapters, people, funding, the show's permanent ID and the feed lock. It lists every published episode, however many there are.
 - **An archive.** The home page shows the newest fifty episodes; older ones are on numbered pages behind it.
@@ -199,7 +199,14 @@ Limits worth knowing:
 
 ## Import a show
 
-`/admin/import` reads a podcast RSS feed, by address or from a file saved from the old host, and shows what it found before anything is saved. Then it brings the episodes across ten at a time, with a progress bar and a Stop button.
+`/admin/import` reads a podcast RSS feed and shows what it found before anything is saved. You do not need to know the feed's address. The box takes whichever of these you have:
+
+- **The show's name.** It is looked up in Apple's podcast directory and you pick yours from the matches.
+- **Its Apple Podcasts link.** Apple's directory says where the feed is.
+- **Its website.** A podcast's own page names its feed, and that is followed.
+- **The feed address itself,** or a feed saved as a file from the old host.
+
+A Spotify link will not do: Spotify does not say where a show's feed lives. Then it brings the episodes across ten at a time, with a progress bar and a Stop button.
 
 What comes across:
 

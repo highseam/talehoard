@@ -7,6 +7,7 @@
  * host goes on serving (and counting) the audio until it is moved.
  */
 import { forgetShow } from '../load';
+import { candidatesFromApple, feedLinks, lead, looksLikeFeed, type Candidate } from './find';
 import { error, type RequestEvent } from '@sveltejs/kit';
 import { APIError, ValidationError, type Doc } from 'highseam/core/types.js';
 import { slugify } from '../preset';
@@ -117,6 +118,88 @@ export async function fetchFeed(address: URL, doFetch?: typeof fetch): Promise<{
 		fetch: doFetch
 	});
 	return { xml: new TextDecoder('utf-8').decode(file.bytes), url: file.url };
+}
+
+/**
+ * Apple's podcast directory, asked where a show's feed is: by the show's id
+ * (from its Apple Podcasts link) or by name. No key is needed. Returns the
+ * shows found that have a feed address; throws FetchProblem if Apple cannot
+ * be reached.
+ */
+export async function askApple(by: { id: string } | { term: string }, doFetch?: typeof fetch): Promise<Candidate[]> {
+	const address =
+		'id' in by
+			? new URL(`https://itunes.apple.com/lookup?id=${encodeURIComponent(by.id)}&entity=podcast`)
+			: new URL(`https://itunes.apple.com/search?media=podcast&entity=podcast&limit=8&term=${encodeURIComponent(by.term)}`);
+	const file = await fetchBytes(address, { maxBytes: 512 * 1024, timeoutMs: 10_000, accept: 'application/json, text/javascript, */*;q=0.5', fetch: doFetch });
+	try {
+		return candidatesFromApple(JSON.parse(new TextDecoder('utf-8').decode(file.bytes)));
+	} catch {
+		throw new FetchProblem('Apple’s directory sent back something unreadable.');
+	}
+}
+
+/** Why a feed could not be found, in words fit to show, with the status to answer with. */
+export class FindProblem extends Error {
+	constructor(
+		public status: number,
+		message: string
+	) {
+		super(message);
+	}
+}
+
+export type Found =
+	/** Several shows it could be: the person picks one, and that one's feed address is sent back here. */
+	| { candidates: Candidate[]; from: 'apple' | 'page' }
+	/** The feed itself, and how it was reached when what was typed was not its address. */
+	| { xml: string; url: string; via: 'apple' | 'page' | null };
+
+/**
+ * From whatever the person has for their show (its feed address, its Apple
+ * Podcasts link, its website, or its name) to the feed. Throws FindProblem
+ * when there is no way through, FetchProblem when a host cannot be reached.
+ */
+export async function findFeed(typed: unknown, doFetch?: typeof fetch): Promise<Found> {
+	const found = lead(typed);
+	if (!found) throw new FindProblem(400, 'Paste the show’s feed address, its Apple Podcasts link or its website, or type its name.');
+	if (found.kind === 'spotify') {
+		throw new FindProblem(400, 'Spotify does not say where a show’s feed lives. Paste the show’s Apple Podcasts link or its website instead, or type its name.');
+	}
+	if (found.kind === 'name') {
+		const shows = await askApple({ term: found.term }, doFetch);
+		if (!shows.length) {
+			throw new FindProblem(404, `Nothing called “${found.term}” turned up in Apple’s directory. Paste the show’s feed address or its website instead.`);
+		}
+		return { candidates: shows, from: 'apple' };
+	}
+
+	let target = found.kind === 'url' ? found.url : '';
+	let via: 'apple' | 'page' | null = null;
+	if (found.kind === 'apple') {
+		const [show] = await askApple({ id: found.id }, doFetch);
+		if (!show) {
+			throw new FindProblem(404, 'Apple lists that show without a feed address, so it cannot be read from there. Paste the feed address from your current host instead.');
+		}
+		target = show.feedUrl;
+		via = 'apple';
+	}
+	const address = publicUrl(target);
+	if (!address) throw new FindProblem(400, 'That address cannot be reached from here.');
+	let fetched = await fetchFeed(address, doFetch);
+	if (!looksLikeFeed(fetched.xml)) {
+		// A web page: a podcast's own site names its feed in the page.
+		const links = feedLinks(fetched.xml, fetched.url).filter((link) => publicUrl(link.url));
+		if (!links.length) {
+			throw new FindProblem(422, 'That page is not a podcast feed and does not point to one. Paste the show’s Apple Podcasts link, or the feed address from your current host.');
+		}
+		if (links.length > 1) {
+			return { candidates: links.map((link) => ({ title: link.title ?? link.url, author: null, artwork: null, feedUrl: link.url })), from: 'page' };
+		}
+		fetched = await fetchFeed(publicUrl(links[0].url)!, doFetch);
+		via = 'page';
+	}
+	return { xml: fetched.xml, url: fetched.url, via };
 }
 
 /** A small text file an episode links to. Null when it cannot be had; an import never fails for one. */

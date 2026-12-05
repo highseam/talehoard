@@ -7,9 +7,23 @@
 
 	let { data }: { data: PageData } = $props();
 
+	interface Candidate {
+		title: string;
+		author: string | null;
+		artwork: string | null;
+		feedUrl: string;
+	}
+
+	interface Choices {
+		candidates: Candidate[];
+		from: 'apple' | 'page';
+	}
+
 	interface Reading {
 		locked: boolean;
 		feedUrl: string | null;
+		/** How the feed was found, when what was typed was not the feed itself. */
+		via?: 'apple' | 'page' | null;
 		show: FeedShow;
 		episodes: FeedEpisode[];
 		count: number;
@@ -45,18 +59,28 @@
 	let readError = $state('');
 	let feed = $state.raw<Reading | null>(null);
 	let fileInput: HTMLInputElement | undefined = $state();
+	/** Shows that might be the one meant, when a name was typed. */
+	let candidates = $state.raw<Candidate[]>([]);
+	let candidatesFrom = $state<'apple' | 'page'>('apple');
 
 	async function read(source: { url: string } | File) {
 		if (reading || running) return;
 		reading = true;
 		readError = '';
 		feed = null;
+		candidates = [];
 		results = [];
 		showResult = null;
 		done = 0;
 		finished = false;
 		try {
-			const answer = source instanceof File ? await post<Reading>('read', source, true) : await post<Reading>('read', source);
+			const answer = source instanceof File ? await post<Reading | Choices>('read', source, true) : await post<Reading | Choices>('read', source);
+			if ('candidates' in answer) {
+				// A name, or a page with several feeds: the person says which show is theirs.
+				candidates = answer.candidates;
+				candidatesFrom = answer.from;
+				return;
+			}
 			feed = answer;
 			// A feed read from a file still says where it lives; show that, ready for next time.
 			if (answer.feedUrl) address = answer.feedUrl;
@@ -73,9 +97,10 @@
 
 	function submitAddress(event: SubmitEvent) {
 		event.preventDefault();
-		const url = address.trim();
-		if (!url) return;
-		void read({ url: /^https?:\/\//i.test(url) ? url : `https://${url}` });
+		const typed = address.trim();
+		if (!typed) return;
+		// Sent as typed: the server works out whether it is a feed, a link to the show, or its name.
+		void read({ url: typed });
 	}
 
 	// --- 2. What to bring across ----------------------------------------------
@@ -191,24 +216,24 @@
 	<section class="{card} mt-6" aria-labelledby="feed-title">
 		<h2 id="feed-title" class="font-semibold">1. The feed</h2>
 		<form class="mt-3 flex flex-wrap gap-2" onsubmit={submitAddress}>
-			<label class="sr-only" for="feed-address">Feed address</label>
+			<label class="sr-only" for="feed-address">Your show: its feed address, Apple Podcasts link, website or name</label>
 			<input
 				id="feed-address"
-				class="{field} min-w-0 flex-1 font-mono"
+				class="{field} min-w-0 flex-1"
 				type="text"
-				inputmode="url"
 				autocomplete="off"
 				spellcheck="false"
-				placeholder="https://feeds.example.com/your-show.rss"
+				placeholder="Your show's name, or a link to it"
 				bind:value={address}
 				disabled={reading || running}
 			/>
 			<button type="submit" class={feed ? secondary : primary} disabled={reading || running || !address.trim()}>
-				{reading ? 'Reading…' : feed ? 'Read again' : 'Read feed'}
+				{reading ? 'Looking…' : feed ? 'Read again' : 'Find the show'}
 			</button>
 		</form>
 		<p class="mt-3 text-sm text-(--color-muted)">
-			It is the address podcast apps use, found in your current host's settings. A feed saved as a file works too:
+			Type the show's name, or paste its Apple Podcasts link, its website or its feed address: any of them leads to the feed. A feed saved
+			as a file works too:
 			<label class="cursor-pointer underline decoration-(--color-border) underline-offset-4 hover:text-(--color-fg)">
 				choose a file<input
 					bind:this={fileInput}
@@ -225,6 +250,42 @@
 		</p>
 		{#if readError}
 			<p class="mt-3 text-sm text-(--color-danger)" role="alert">{readError}</p>
+		{/if}
+		{#if candidates.length}
+			<p class="mt-4 text-sm font-medium">{candidatesFrom === 'apple' ? 'Which one is yours?' : 'That page offers more than one feed. Which is the podcast?'}</p>
+			<ul class="mt-2 divide-y divide-(--color-border) rounded-(--radius) border border-(--color-border)">
+				{#each candidates as candidate (candidate.feedUrl)}
+					<li class="flex items-center gap-3 px-3 py-2">
+						{#if candidate.artwork}
+							<img src={candidate.artwork} alt="" width="40" height="40" class="size-10 shrink-0 rounded-(--radius)" loading="lazy" />
+						{/if}
+						<div class="min-w-0 flex-1 text-sm">
+							<p class="truncate font-medium">{candidate.title}</p>
+							<p class="truncate text-xs text-(--color-muted)">{candidate.author ?? candidate.feedUrl}</p>
+						</div>
+						<button
+							type="button"
+							class={secondary}
+							disabled={reading || running}
+							onclick={() => {
+								address = candidate.feedUrl;
+								void read({ url: candidate.feedUrl });
+							}}
+						>
+							This one
+						</button>
+					</li>
+				{/each}
+			</ul>
+			{#if candidatesFrom === 'apple'}
+				<p class="mt-2 text-xs text-(--color-muted)">From Apple's podcast directory. Not there? Paste the show's website or its feed address instead.</p>
+			{/if}
+		{/if}
+		{#if feed?.via && feed.feedUrl}
+			<p class="mt-3 text-sm text-(--color-muted)">
+				Found the feed {feed.via === 'apple' ? 'through Apple Podcasts' : 'named on that page'}:
+				<span class="font-mono text-xs text-(--color-fg)">{feed.feedUrl}</span>
+			</p>
 		{/if}
 	</section>
 

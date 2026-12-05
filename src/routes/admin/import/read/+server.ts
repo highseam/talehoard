@@ -2,13 +2,17 @@ import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { requireEditor } from '$lib/talehoard/editor';
 import { FeedError, readFeed } from '$lib/talehoard/import/rss';
-import { existingGuids, FetchProblem, fetchFeed, MAX_FEED_BYTES, publicUrl } from '$lib/talehoard/import/server';
+import { existingGuids, FetchProblem, findFeed, FindProblem, MAX_FEED_BYTES } from '$lib/talehoard/import/server';
 
 /**
  * POST /admin/import/read — read a podcast feed and say what is in it.
  *
- * Body: JSON { url } to fetch a feed by address, or the feed's XML itself
- * (any non-JSON content type) for a file saved from the old host.
+ * Body: JSON { url } with whatever the person has for their show, or the
+ * feed's XML itself (any non-JSON content type) for a file saved from the
+ * old host. `url` may be the feed's address, the show's Apple Podcasts link,
+ * its website (which names its feed), or just its name. A name, or a page
+ * that offers several feeds, is answered with { candidates } to choose from
+ * and nothing else; the page asks again with the one chosen.
  *
  * Nothing is saved. The answer is the parsed feed; the import page then
  * sends episodes back a few at a time to /admin/import/episodes.
@@ -23,15 +27,18 @@ export const POST: RequestHandler = async (event) => {
 
 	let xml: string;
 	let feedUrl: string | null = null;
+	/** How the feed was found, when it was not given outright. */
+	let via: 'apple' | 'page' | null = null;
 	if ((request.headers.get('content-type') ?? '').includes('application/json')) {
 		const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-		const address = publicUrl(body.url);
-		if (!address) error(400, 'Give the feed’s full address, starting with https://');
 		try {
-			const fetched = await fetchFeed(address);
-			xml = fetched.xml;
-			feedUrl = fetched.url;
+			const found = await findFeed(body.url);
+			if ('candidates' in found) return json(found);
+			xml = found.xml;
+			feedUrl = found.url;
+			via = found.via;
 		} catch (err) {
+			if (err instanceof FindProblem) error(err.status, err.message);
 			if (err instanceof FetchProblem) error(502, `${err.message} If the address is right, save the feed as a file and choose that instead.`);
 			throw err;
 		}
@@ -52,12 +59,13 @@ export const POST: RequestHandler = async (event) => {
 	feedUrl = feed.show.feedUrl ?? feedUrl;
 
 	if (feed.show.locked) {
-		return json({ locked: true, feedUrl, show: feed.show, episodes: [], count: feed.episodes.length, skipped: feed.skipped, existing: [] });
+		return json({ locked: true, feedUrl, via, show: feed.show, episodes: [], count: feed.episodes.length, skipped: feed.skipped, existing: [] });
 	}
 	const existing = await existingGuids(event, feed.episodes.map((episode) => episode.guid));
 	return json({
 		locked: false,
 		feedUrl,
+		via,
 		show: feed.show,
 		episodes: feed.episodes,
 		count: feed.episodes.length,
