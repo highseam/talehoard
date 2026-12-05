@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatTranscript, parseTranscript } from '../transcript';
-import { carryOver, toLines } from './transcribe';
+import { carryOver, primer, toLines, written } from './transcribe';
 
 const seg = (start: number, end: number, text: string) => ({ start, end, text });
 
@@ -72,5 +72,56 @@ describe('carryOver', () => {
 
 	it('is empty before anything has been transcribed', () => {
 		expect(carryOver([])).toBe('');
+	});
+});
+
+describe('written', () => {
+	it('knows prose from a run of bare words', () => {
+		expect(written('So tell us, why is schema so important? It is structured data.')).toBe(true);
+		expect(written("in fast-moving markets growth isn't luck it's strategy welcome to the show")).toBe(false);
+		expect(written('no capitals here. none at all.')).toBe(false);
+		expect(written('Capitals But No Sentence Ends')).toBe(false);
+	});
+	it('does not ask for capitals of a script that has none', () => {
+		expect(written('今日は天気がいいですね。')).toBe(true);
+	});
+});
+
+describe('primer', () => {
+	const about = {
+		show: 'Odd Hours',
+		title: 'How a Schema System Was Built | Petra Macinković',
+		people: ['Aneta Samkoff', 'Petra Macinković']
+	};
+
+	it('opens with the show, the episode and the people, properly written', () => {
+		expect(primer(about)).toBe(
+			'Odd Hours. How a Schema System Was Built | Petra Macinković. With Aneta Samkoff and Petra Macinković.'
+		);
+		expect(written(primer(about))).toBe(true);
+	});
+
+	it('adds the transcript so far when it is properly written', () => {
+		const tail = 'That is the real thing about schema. It tells a search engine what the page is.';
+		expect(primer(about, tail).endsWith(tail)).toBe(true);
+	});
+
+	it('leaves out a tail that would teach the model to drop its full stops', () => {
+		const tail = "so that's yeah but that's the real the real um important thing about schema";
+		expect(primer(about, tail)).toBe(primer(about));
+	});
+
+	it('keeps to a length the model reads in full', () => {
+		const long = primer(
+			{ show: 'S'.repeat(200), title: 'word '.repeat(80), people: Array.from({ length: 12 }, (_, i) => `Person Number${i}`) },
+			'A sentence. '.repeat(60)
+		);
+		expect(long.length).toBeLessThanOrEqual(80 + 1 + 141 + 1 + 140 + 1 + 220 + 3);
+	});
+
+	it('does not double a full stop or need any of its parts', () => {
+		expect(primer({ show: 'Why?', title: 'Because.' })).toBe('Why? Because.');
+		expect(primer({})).toBe('');
+		expect(primer({ people: ['Maya'] })).toBe('With Maya.');
 	});
 });

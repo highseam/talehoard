@@ -61,8 +61,14 @@
 </script>
 
 <article class="th-wrap episode">
-	<header class="head">
+	<header class="head" class:with-art={Boolean(episode.coverUrl)}>
 		<p class="crumb"><a href="/">All episodes</a></p>
+		<!-- An episode's own picture sits beside its title. One that has none
+		     keeps the page as it was: the show's cover is on the home page. -->
+		{#if episode.coverUrl}
+			<img class="cover" src={episode.coverUrl} alt="" width="240" height="240" decoding="async" />
+		{/if}
+		<div class="words">
 		<p class="meta th-muted th-num">
 			{#if episode.number}<span>Episode {episode.number}</span>{/if}
 			{#if date}<span>{date}</span>{/if}
@@ -87,6 +93,7 @@
 					{/each}
 				</p>
 			{/if}
+		</div>
 		</div>
 	</header>
 
@@ -221,6 +228,29 @@
 	.crumb {
 		margin: 0 0 40px;
 		font-size: var(--th-size-small);
+	}
+	.with-art {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 240px;
+		column-gap: 56px;
+		align-items: start;
+	}
+	.with-art .crumb {
+		grid-column: 1 / -1;
+	}
+	.with-art .words {
+		grid-column: 1;
+		grid-row: 2;
+	}
+	.cover {
+		grid-column: 2;
+		grid-row: 2;
+		display: block;
+		width: 100%;
+		height: auto;
+		aspect-ratio: 1;
+		object-fit: cover;
+		border-radius: var(--th-radius-art);
 	}
 	.meta {
 		display: flex;
@@ -357,6 +387,15 @@
 		}
 		.crumb {
 			margin-bottom: 28px;
+		}
+		/* A narrow screen: the picture goes above the words, small enough to
+		   leave the title on the first screen. */
+		.with-art {
+			display: block;
+		}
+		.cover {
+			width: 128px;
+			margin-bottom: 22px;
 		}
 	}
 </style>

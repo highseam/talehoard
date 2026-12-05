@@ -347,7 +347,7 @@ function episodesCollection(media: string): CollectionConfig {
 				type: 'textarea',
 				admin: {
 					group: 'Chapters & transcript',
-					description: 'One line per turn, like "[0:12] Maya: Define everyone I know." Times and names are optional, and a time may sit on its own line above the words. A pasted WebVTT or SRT file works too.'
+					description: 'One line per turn, like "[0:12] Maya: Define everyone I know." Times and names are optional, and a time may sit on its own line above the words. A pasted WebVTT or SRT file works too. To have one written from the recording, use “Draft from audio” at the top of this page.'
 				}
 			},
 

@@ -4,7 +4,8 @@ import { aiEnv, audioReader, knownFile, loadAssistEpisode } from '$lib/talehoard
 import { readChunk } from '$lib/talehoard/ai/chunks';
 import { AiError, transcriber } from '$lib/talehoard/ai/providers';
 import { RemoteProblem } from '$lib/talehoard/ai/remote';
-import { toLines } from '$lib/talehoard/ai/transcribe';
+import { primer, toLines } from '$lib/talehoard/ai/transcribe';
+import { getShow, stores } from '$lib/talehoard/load';
 
 /**
  * POST /admin/assist/:id/transcribe — transcribe one piece of the episode's
@@ -13,7 +14,8 @@ import { toLines } from '$lib/talehoard/ai/transcribe';
  *
  * Body: { index, offset, context, file }. `offset` is where this piece starts
  * in the episode (the page adds up the lengths returned so far) and `context`
- * is the tail of the transcript so far. `file` is for audio at another host:
+ * is the tail of the transcript so far, which the model is shown after a line
+ * naming the show, the episode and the people in it (see `primer`). `file` is for audio at another host:
  * the size and start the page was given when it loaded, so that host is not
  * asked again for every piece. It only ever places the pieces within the
  * episode's own file.
@@ -44,8 +46,12 @@ export const POST: RequestHandler = async (event) => {
 	// A piece with no audio in it (padding, a tag): nothing to send.
 	if (!chunk.bytes.length) return json({ lines: [], seconds: 0, done });
 
+	const show = await getShow(stores(event.locals, event.platform)).catch(() => null);
+	// The show's regular hosts are on most episodes; naming them here costs nothing.
+	const people = [...new Set([...(show?.hosts ?? []).map((host) => host.name), ...episode.people])];
+	const prompt = primer({ show: show?.title, title: episode.title, people }, context);
 	try {
-		const result = await engine.transcribe(chunk.bytes, context ? { prompt: context } : {});
+		const result = await engine.transcribe(chunk.bytes, prompt ? { prompt } : {});
 		return json({ lines: toLines(result, offset), seconds: chunk.seconds, done });
 	} catch (err) {
 		if (err instanceof AiError) error(502, err.message);

@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import type { PageData } from './$types';
+	import { forget, keep, recall } from '$lib/talehoard/ai/progress';
 	import { carryOver } from '$lib/talehoard/ai/transcribe';
 	import type { Suggestions } from '$lib/talehoard/ai/suggest';
 	import { formatDuration, formatTime } from '$lib/talehoard/time';
@@ -44,6 +46,20 @@
 	const transcriptChanged = $derived(transcript.trim() !== episode.transcript.trim());
 	const enoughToWorkFrom = $derived(transcript.trim().length >= 200);
 
+	// Parts already transcribed are kept in this browser after each one, so a
+	// closed tab or a reload does not cost the work done so far.
+	let resumed = $state(false);
+	onMount(() => {
+		if (!audio || !total) return;
+		const kept = recall(localStorage, episode.id, { size: audio.size, chunks: total });
+		if (!kept) return;
+		lines = kept.lines;
+		nextPart = kept.nextPart;
+		offset = kept.offset;
+		transcript = formatTranscript(lines);
+		resumed = true;
+	});
+
 	async function transcribe(restart: boolean) {
 		if (running || !total) return;
 		if (restart) {
@@ -51,6 +67,8 @@
 			nextPart = 0;
 			offset = 0;
 			transcript = '';
+			resumed = false;
+			forget(localStorage, episode.id);
 		}
 		running = true;
 		stopping = false;
@@ -65,6 +83,7 @@
 				offset += part.seconds;
 				nextPart += 1;
 				transcript = formatTranscript(lines);
+				if (audio) keep(localStorage, episode.id, { size: audio.size, chunks: total, nextPart, offset, lines, at: Date.now() });
 			}
 		} catch (err) {
 			transcribeError = err instanceof Error ? err.message : String(err);
@@ -140,6 +159,11 @@
 		try {
 			const result = await post<{ saved: string[] }>('apply', choice);
 			saved = result.saved;
+			// Saved to the draft: the copy kept in this browser has done its job.
+			if (result.saved.includes('transcript')) {
+				forget(localStorage, episode.id);
+				resumed = false;
+			}
 		} catch (err) {
 			saveError = err instanceof Error ? err.message : String(err);
 		} finally {
@@ -225,10 +249,16 @@
 			{:else}
 				<p class="mt-2 text-sm text-(--color-muted)">
 					{#if running}
-						Part {Math.min(nextPart + 1, total)} of {total}. Keep this page open.
+						Part {Math.min(nextPart + 1, total)} of {total}. Keep this page open. If it does close, the parts already
+						done are kept in this browser and it carries on from there.
 					{:else if nextPart > 0 && nextPart < total}
-						Stopped after part {nextPart} of {total}.
+						{#if resumed}
+							Parts 1 to {nextPart} of {total} were kept from your last visit.
+						{:else}
+							Stopped after part {nextPart} of {total}.
+						{/if}
 					{:else if nextPart >= total && total > 0}
+						{#if resumed}Kept from your last visit, and not saved to the episode yet.{/if}
 						Done: {lineCount} {lineCount === 1 ? 'paragraph' : 'paragraphs'}. Read it through; names and unusual
 						words are where mistakes hide.
 					{:else if episode.transcript.trim()}

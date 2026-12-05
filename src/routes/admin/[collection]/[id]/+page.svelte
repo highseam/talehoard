@@ -226,6 +226,14 @@
 		if (msg) pushToast(msg, 'success');
 		else if (form.message) pushToast(form.message, 'error');
 	});
+
+	// An episode with audio and nothing in its transcript field: point at the page that writes one.
+	const needsTranscript = $derived(
+		data.collection.slug === 'episodes' &&
+			!String(data.doc.transcript ?? '').trim() &&
+			data.doc.source !== 'external' &&
+			Boolean(data.doc.audio || String(data.doc.audioUrl ?? '').trim())
+	);
 </script>
 
 {#if justCreated}
@@ -373,6 +381,16 @@
 
 {#if data.listen}
 	<AudioListen facts={data.listen} heading={data.collection.slug === 'episodes' ? 'Listen to this episode' : 'Listen'} />
+{/if}
+
+<!-- People look for this on the transcript tab, where the form has no room for
+     a button. Say it here, in sight whichever tab is open, while it applies. -->
+{#if needsTranscript}
+	<p class="mb-4 max-w-2xl rounded-(--radius) border border-(--color-border) bg-(--color-elevate) px-4 py-2.5 text-sm">
+		This episode has no transcript yet.
+		<a class="font-medium underline underline-offset-4" href="/admin/assist/{data.doc.id}">Draft one from the audio</a>, with a
+		title, description and chapters to choose from.
+	</p>
 {/if}
 
 <!-- Versions and media usage: side columns normally; under the form when the

@@ -173,11 +173,11 @@ Locally: Workers AI has no offline stand-in, and with its binding connected the 
 
 Limits worth knowing:
 
-- **Not yet run against the real services.** The whole flow is tested against a stand-in server that speaks OpenRouter's API, and the request and reply shapes follow each service's documentation. The first run with real Workers AI or a real OpenRouter key has not happened.
+- **Run for real once, with Workers AI** (5 Dec 2026): a 45-minute episode read from another host in 42 pieces, about 2 US cents at the listed price. That transcript came back in lower case with no full stops; each piece now opens with a properly written line naming the show, the episode and the people in it, which is meant to fix that and to help with how names are spelt. The fix has not been run against the real service yet. OpenRouter has only been tested against a stand-in server that speaks its API.
 - **MP3 only.** The audio is cut on MP3 frame boundaries so each piece plays on its own; other formats are not cut yet.
 - **An imported episode can be transcribed before its audio is moved here.** Each piece is fetched from the old host with a range request, the same kind a podcast app makes when a listener skips ahead. A host that will not answer range requests cannot be read this way, and the page says so; move the audio first. The old host sees these requests and may count them in its download figures. Checked against one host's answers (Podbean) from a browser; not yet run from a deployed site.
 - **No speaker names.** The default models do not tell speakers apart. Lines come out as `[1:05] text` and names are added by hand.
-- **The page has to stay open** while a transcript is made. The browser asks for one piece at a time, which keeps every request small and shows progress, and a failed piece can be retried from where it stopped.
+- **The page has to stay open** while a transcript is made. The browser asks for one piece at a time, which keeps every request small and shows progress, and a failed piece can be retried from where it stopped. The pieces already done are kept in that browser, so a closed tab or a reload carries on from where it was, on the same device, for up to a week.
 - **It makes mistakes.** Names and unusual words are the usual ones in a transcript. Titles, descriptions and chapters are a first draft to check against what was said.
 
 ## Download stats
@@ -236,7 +236,7 @@ Limits worth knowing:
 
 - Import alone gives a website and a second feed for a show still hosted elsewhere. Moving is the next step, below.
 - Only the show's own artwork is copied by the import. Episode covers come across with the audio, in the move.
-- "Draft from audio" works on files stored here, so on an imported episode only once it has been moved.
+- "Draft from audio" reads an imported episode's audio from its old host, as long as that host answers range requests (see [Draft from audio](#draft-from-audio)).
 - Roles other than host and guest are not credited. JSON and HTML transcripts are not read.
 - A feed's stated file size is passed on as given, and some hosts state none; the feed here then says `length="0"`, as theirs did.
 
@@ -250,7 +250,7 @@ Limits worth knowing:
 - An episode that fails (the old host answers 404, or a sign-in page) is listed with the reason and keeps playing from where it was.
 - Drafts are respected: a move never publishes anything, and an episode with an open draft keeps its edits.
 - Nothing is deleted at the old host. The old address stays on the episode as a record, and is used again only if the file here is removed.
-- From then on the episode's downloads are counted here, the feed lists the file here (with your own stats prefixes, if any), and "Draft from audio" works on it.
+- From then on the episode's downloads are counted here, the feed lists the file here (with your own stats prefixes, if any), and "Draft from audio" reads it from here.
 
 **2. Send listeners here.** Podcast apps follow the old feed until it redirects. That switch is at the old host, so the page gives you the address to paste there, then checks the old address for you and says what it found: a permanent redirect to this feed, a temporary one (which apps ignore), a redirect somewhere else, or nothing yet. Two buttons finish it: one adds `itunes:new-feed-url` to the feed here, which Apple Podcasts asks for alongside the redirect (keep both at least four weeks), and one locks the feed.
 

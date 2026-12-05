@@ -79,3 +79,50 @@ export function carryOver(lines: TranscriptSegment[], maxChars = 220): string {
 	const tail = text.slice(-maxChars);
 	return tail.slice(tail.indexOf(' ') + 1);
 }
+
+/**
+ * Whether text reads as written prose: it has sentence marks, and capitals
+ * where its script has them.
+ */
+export function written(text: string): boolean {
+	if (!/[.!?…。！？،؟]/u.test(text)) return false;
+	return !/\p{Ll}/u.test(text) || /\p{Lu}/u.test(text);
+}
+
+const closed = (text: string) => (/[.!?…。！？]$/u.test(text) ? text : `${text}.`);
+
+function clip(text: string, max: number): string {
+	if (text.length <= max) return text;
+	const head = text.slice(0, max);
+	const space = head.lastIndexOf(' ');
+	return head.slice(0, space > max * 0.5 ? space : max).replace(/[\s,;:|\-–—]+$/u, '');
+}
+
+function listed(names: string[]): string {
+	if (names.length <= 1) return names[0] ?? '';
+	return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+/**
+ * What the speech model is shown before a piece of audio.
+ *
+ * A speech model writes in the manner of the text it is given: shown
+ * lower-case words without full stops, it answers the same way, and passing
+ * each piece the tail of the one before then carries that through a whole
+ * episode. So every piece opens with a properly written line made from what
+ * is known (the show, the episode, the people in it), which also tells the
+ * model how the names are spelt. The tail of the transcript so far follows
+ * only when it is itself written properly.
+ */
+export function primer(about: { show?: string; title?: string; people?: string[] }, context = ''): string {
+	const parts: string[] = [];
+	const show = tidy(about.show ?? '');
+	const title = tidy(about.title ?? '');
+	const people = (about.people ?? []).map(tidy).filter(Boolean).slice(0, 6);
+	if (show) parts.push(closed(clip(show, 80)));
+	if (title) parts.push(closed(clip(title, 140)));
+	if (people.length) parts.push(`With ${listed(people)}.`);
+	const tail = tidy(context);
+	if (tail && written(tail)) parts.push(tail.length > 220 ? tail.slice(tail.indexOf(' ', tail.length - 220) + 1) : tail);
+	return parts.join(' ');
+}
