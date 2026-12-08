@@ -5,7 +5,7 @@ import { formToData } from 'highseam/admin/form.js';
 import { loadRelOptions } from 'highseam/admin/server.js';
 import { changedFields } from 'highseam/admin/version-diff.js';
 import { APIError, ValidationError, type Doc } from 'highseam/core/types.js';
-import { audioFacts, episodeAudioFacts } from '$lib/talehoard/audioFacts';
+import { audioChange, audioFacts, episodeAudioFacts } from '$lib/talehoard/audioFacts';
 import { stores } from '$lib/talehoard/load';
 
 export const load: PageServerLoad = async ({ locals, params, url, platform }) => {
@@ -115,6 +115,9 @@ export const load: PageServerLoad = async ({ locals, params, url, platform }) =>
 					: params.collection === 'episodes'
 						? await episodeAudioFacts(stores(locals, platform), formDoc as Doc, user)
 						: null,
+			// Talehoard: the draft's audio is not what listeners are getting.
+			listenChange:
+				params.collection === 'episodes' ? await audioChange(stores(locals, platform), doc as Doc, formDoc as Doc, user) : null,
 			mediaAspects: cms.config.media?.aspects ?? [],
 		galleryLayouts: cms.config.media?.galleryLayouts ?? [],
 			lockedBy: lock.lockedBy,

@@ -9,6 +9,7 @@
 	import VersionCompare from 'highseam/admin/VersionCompare.svelte';
 	import UsageList from 'highseam/admin/UsageList.svelte';
 	import AudioListen from './AudioListen.svelte';
+	import type { AudioChange, AudioFacts } from '$lib/talehoard/audioFacts';
 	import { confirmDelete } from 'highseam/admin/usage.js';
 	import type { ActionData, PageData } from './$types';
 
@@ -227,6 +228,61 @@
 		else if (form.message) pushToast(form.message, 'error');
 	});
 
+	// The Listen panel follows the draft. The page's own data is only read
+	// again on a full save, so after each autosave the panel asks for just its
+	// part: swap the file and it is the new file that plays, with a line saying
+	// listeners still have the old one.
+	let listen = $state<AudioFacts | null>(null);
+	let listenChange = $state<AudioChange | null>(null);
+	$effect(() => {
+		listen = data.listen;
+		listenChange = data.listenChange;
+	});
+	$effect(() => {
+		if (data.collection.slug !== 'episodes') return;
+		const id = data.doc.id;
+		let latest = 0;
+		const refresh = async () => {
+			const mine = ++latest;
+			const response = await fetch(`/admin/listen/${id}`).catch(() => null);
+			if (!response?.ok || mine !== latest) return;
+			const fresh = (await response.json()) as { listen: AudioFacts | null; change: AudioChange | null };
+			listen = fresh.listen;
+			listenChange = fresh.change;
+		};
+		window.addEventListener('highseam:autosaved', refresh);
+		return () => window.removeEventListener('highseam:autosaved', refresh);
+	});
+
+	// highseam's form notices typing (the `input` event) and nothing else. A
+	// file swapped through "Change…", a file uploaded, a person picked with the
+	// mouse or a chip removed sets a hidden field without that event, so the
+	// form showed no "Unsaved changes", did not autosave and let the page be
+	// left without a word: the swap was simply lost. Watch the hidden fields
+	// of the upload and relationship controls, and tell the form when one moves.
+	$effect(() => {
+		const formEl = formWrap?.querySelector('form');
+		if (!formEl) return;
+		const picked = new Set(data.collection.fields.filter((f) => f.type === 'upload' || f.type === 'relationship').map((f) => f.name));
+		if (!picked.size) return;
+		const snapshot = () =>
+			Array.from(formEl.querySelectorAll<HTMLInputElement>('input[type="hidden"][name]'))
+				.filter((input) => picked.has(input.name))
+				.map((input) => `${input.name}=${input.value}`)
+				.join('\n');
+		let before = snapshot();
+		const observer = new MutationObserver(() => {
+			const now = snapshot();
+			if (now === before) return;
+			before = now;
+			formEl.dispatchEvent(new Event('input', { bubbles: true }));
+		});
+		// A hidden input's value is its `value` attribute, so a change shows up as an attribute change;
+		// a control that holds several values adds and removes inputs.
+		observer.observe(formEl, { subtree: true, childList: true, attributes: true, attributeFilter: ['value'] });
+		return () => observer.disconnect();
+	});
+
 	// An episode with audio and nothing in its transcript field: point at the page that writes one.
 	const needsTranscript = $derived(
 		data.collection.slug === 'episodes' &&
@@ -379,8 +435,12 @@
 {/if}
 
 
-{#if data.listen}
-	<AudioListen facts={data.listen} heading={data.collection.slug === 'episodes' ? 'Listen to this episode' : 'Listen'} />
+{#if listen || listenChange}
+	<AudioListen
+		facts={listen}
+		change={listenChange}
+		heading={data.collection.slug === 'episodes' ? 'Listen to this episode' : 'Listen'}
+	/>
 {/if}
 
 <!-- People look for this on the transcript tab, where the form has no room for

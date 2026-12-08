@@ -94,3 +94,40 @@ export async function episodeAudioFacts(st: Stores, episode: Doc, user: Doc | nu
 		tagBytes: null
 	};
 }
+
+/**
+ * A draft whose audio is not the audio listeners are getting.
+ *
+ * Swapping the file on a published episode changes nothing in public until
+ * the change is published, and the form gives no sign of that on its own:
+ * the old file keeps playing from the feed while the editor listens to the
+ * new one. This is what the editor needs to be told.
+ */
+export interface AudioChange {
+	/** What listeners still hear: the published file's name and length. Null when the published episode had no audio. */
+	live: { filename: string; duration: number | null } | null;
+	/** Parts of the episode written for the old recording, whose times may no longer fit. */
+	check: ('chapters' | 'transcript')[];
+}
+
+/** The audio an episode document points at, as one comparable value. */
+function audioOf(doc: Doc): string {
+	const ref = doc.audio;
+	const id = typeof ref === 'string' ? ref : ref && typeof ref === 'object' ? String((ref as Doc).id ?? '') : '';
+	return id ? `file:${id}` : text(doc.audioUrl).trim() ? `url:${text(doc.audioUrl).trim()}` : '';
+}
+
+/**
+ * How the draft's audio differs from the published episode's, or null when
+ * it does not (or nothing is published yet, so there is nobody to tell apart).
+ */
+export async function audioChange(st: Stores, live: Doc, draft: Doc, user: Doc | null): Promise<AudioChange | null> {
+	if (live._status !== 'published' || audioOf(live) === audioOf(draft)) return null;
+	const was = await episodeAudioFacts(st, live, user);
+	const check: AudioChange['check'] = [];
+	const hasChapters = text(draft.chaptersText).trim() !== '' || (Array.isArray(draft.chapters) && draft.chapters.length > 0);
+	if (hasChapters) check.push('chapters');
+	if (text(draft.transcript).trim() !== '') check.push('transcript');
+	// Nothing to check when the draft has no audio at all: there are no times to be wrong.
+	return { live: was ? { filename: was.remote ? new URL(was.url).host : was.filename, duration: was.duration } : null, check: audioOf(draft) ? check : [] };
+}
