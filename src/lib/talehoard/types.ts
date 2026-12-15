@@ -102,6 +102,13 @@ export interface ShowView {
 	hidden: boolean;
 	/** The show moved here from another host: the feed names itself as the new address. */
 	moved: boolean;
+	/**
+	 * The show stays at its host, and this site is its website: episodes are
+	 * published there and picked up here from the host's feed.
+	 */
+	follows: boolean;
+	/** The feed to send subscribers to: the host's when the site follows one, otherwise this site's own. */
+	feedHref: string;
 	/** The regular voices, introduced on the home page. */
 	hosts: PersonView[];
 	/** Where an episode's transcript is shown: under the notes, in a tab, or on its own page. */

@@ -9,8 +9,9 @@ const MAX_BATCH = 20;
 
 /**
  * POST /admin/import/episodes — save a few episodes read from a feed.
- * Body: { episodes, options }. Answers one result per episode, in order:
- * added, already here, or failed with the reason.
+ * Body: { episodes, options, update }. Answers one result per episode, in
+ * order: added, already here, updated (with `update`, where the feed has
+ * changed and the episode was not edited here), or failed with the reason.
  */
 export const POST: RequestHandler = async (event) => {
 	requireEditor(event);
@@ -25,6 +26,6 @@ export const POST: RequestHandler = async (event) => {
 		if (episode) episodes.push(episode);
 		else refused.push({ guid: typeof raw?.guid === 'string' ? raw.guid : '', status: 'failed' as const, message: 'This one has no audio address or no ID.' });
 	}
-	const results = episodes.length ? await importEpisodes(event, episodes, checkOptions(body.options)) : [];
+	const results = episodes.length ? await importEpisodes(event, episodes, checkOptions(body.options), { update: body.update === true }) : [];
 	return json({ results: [...results, ...refused] });
 };

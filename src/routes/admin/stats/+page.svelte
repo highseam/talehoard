@@ -62,6 +62,12 @@
 		<p class="mt-0.5 text-sm text-(--color-muted)">
 			Counted by this site from its own audio requests. Days are in UTC.
 		</p>
+		{#if data.follows}
+			<p class="mt-2 max-w-prose rounded-(--radius) border border-(--color-border) bg-(--color-elevate) px-3 py-2 text-sm">
+				This site follows a show hosted elsewhere (its feed is at {data.follows}). The audio is served by that host,
+				which is where the downloads are counted. Nothing is counted here for an episode that plays from there.
+			</p>
+		{/if}
 	</div>
 	<nav class="flex rounded-(--radius) border border-(--color-border) p-0.5 text-sm" aria-label="Period">
 		{#each data.periods as period (period)}

@@ -165,8 +165,23 @@
 	/** Whether the show was still untouched when the feed was read; the import itself changes that. */
 	let blankAtRead = $state(false);
 	let useDetails = $state(false);
-	/** On unless the person says otherwise: an imported show is already public somewhere else. */
-	let keepHidden = $state(true);
+	/**
+	 * What the site is for. `move`: a new home for the show; until it moves, this copy is kept out of
+	 * search, because the show is already public somewhere else. `website`: the show stays at its host
+	 * and this is its website, which follows that feed and is meant to be found.
+	 * `move` unless the person says otherwise: it is the one that publishes nothing new to the world.
+	 */
+	let purpose = $state<'move' | 'website'>('move');
+	/**
+	 * The question is asked once, on the first import. A show that has been imported before has
+	 * its answer in Show settings, and importing again must not undo it: a site made visible since
+	 * would be hidden again.
+	 */
+	// svelte-ignore state_referenced_locally — as the show stood when the page opened; the import itself changes it
+	const firstImport = !data.importedFrom;
+	const keepHidden = $derived(firstImport && purpose === 'move');
+	/** Bring episodes that are already here into step with the feed, as well as adding new ones. */
+	let refresh = $state(false);
 	let publish = $state(true);
 	let chaptersFromNotes = $state(true);
 	let fetchExtras = $state(true);
@@ -178,7 +193,12 @@
 		const here = new Set(feed.existing);
 		return feed.episodes.filter((episode) => !here.has(episode.guid));
 	});
-	const chosen = $derived(limit > 0 ? fresh.slice(0, limit) : fresh);
+	const stale = $derived.by(() => {
+		if (!feed) return [];
+		const here = new Set(feed.existing);
+		return feed.episodes.filter((episode) => here.has(episode.guid));
+	});
+	const chosen = $derived([...(limit > 0 ? fresh.slice(0, limit) : fresh), ...(refresh ? stale : [])]);
 	const withExtras = $derived(fresh.filter((e) => e.transcripts.length > 0 || (e.chaptersUrl && !e.chapters.length)).length);
 	const span = $derived.by(() => {
 		const dated = (feed?.episodes ?? []).filter((e) => e.publishedAt);
@@ -202,6 +222,8 @@
 	const added = $derived(results.filter((r) => r.status === 'added'));
 	const failed = $derived(results.filter((r) => r.status === 'failed'));
 	const already = $derived(results.filter((r) => r.status === 'exists').length);
+	const updated = $derived(results.filter((r) => r.status === 'updated'));
+	const keptHere = $derived(results.filter((r) => r.kept?.length));
 	const titles = $derived(new Map((feed?.episodes ?? []).map((e) => [e.guid, e.title])));
 
 	async function run(restart: boolean) {
@@ -220,11 +242,17 @@
 		runError = '';
 		try {
 			if (!showResult) {
-				showResult = await post<ShowResult>('show', { show: feed.show, feedUrl: feed.feedUrl, details: useDetails, hide: keepHidden });
+				showResult = await post<ShowResult>('show', {
+					show: feed.show,
+					feedUrl: feed.feedUrl,
+					details: useDetails,
+					hide: keepHidden,
+					follow: firstImport && purpose === 'website' && Boolean(feed.feedUrl)
+				});
 			}
 			while (queue.length && !stopping) {
 				const batch = queue.slice(0, BATCH);
-				const request = { episodes: batch, options };
+				const request = { episodes: batch, options, update: refresh };
 				type Answer = { results: EpisodeResult[] };
 				// One quiet retry. An episode saved by a request whose answer was lost is
 				// simply reported as already here the second time.
@@ -240,6 +268,47 @@
 		} finally {
 			running = false;
 			stopping = false;
+		}
+	}
+
+	// --- Following the feed -----------------------------------------------------
+	let checking = $state(false);
+	let checkError = $state('');
+	let checked = $state.raw<{ ok: boolean; message: string; results: EpisodeResult[] } | null>(null);
+	let switching = $state(false);
+	const followedHost = $derived.by(() => {
+		try {
+			return new URL(data.importedFrom).host;
+		} catch {
+			return '';
+		}
+	});
+
+	async function checkNow() {
+		if (checking) return;
+		checking = true;
+		checkError = '';
+		try {
+			checked = await post<{ ok: boolean; message: string; results: EpisodeResult[] }>('check', {});
+			await invalidateAll();
+		} catch (err) {
+			checkError = err instanceof Error ? err.message : String(err);
+		} finally {
+			checking = false;
+		}
+	}
+
+	async function setFollowing(on: boolean) {
+		if (switching) return;
+		switching = true;
+		checkError = '';
+		try {
+			await post('follow', { on });
+			await invalidateAll();
+		} catch (err) {
+			checkError = err instanceof Error ? err.message : String(err);
+		} finally {
+			switching = false;
 		}
 	}
 
@@ -272,6 +341,69 @@
 		and credits. The audio stays where it is for now, so nothing changes for anyone already listening. Episodes
 		already here are left alone, which makes it safe to run again later for new ones.
 	</p>
+
+	{#if data.importedFrom && followedHost}
+		<section class="{card} mt-6" aria-labelledby="following-title">
+			<div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+				<h2 id="following-title" class="font-semibold">
+					{data.follows ? `Following the show at ${followedHost}` : `Imported from ${followedHost}`}
+				</h2>
+				<p class="min-w-0 truncate font-mono text-xs text-(--color-muted)" title={data.importedFrom}>{data.importedFrom}</p>
+			</div>
+			{#if data.follows}
+				<p class="mt-2 max-w-prose text-sm text-(--color-muted)">
+					The show is published at {followedHost}, and this site is its website. About once an hour it looks at that feed:
+					new episodes are added, and a title, notes, date, audio or cover changed there is changed here too, unless you
+					have edited that field on this site. Subscribe buttons here point at that feed.
+				</p>
+				{#if data.hidden}
+					<p class="mt-2 max-w-prose rounded-(--radius) border border-(--color-border) bg-(--color-bg) px-3 py-2 text-sm">
+						This site is still kept out of search. A website for the show is meant to be found: turn that off in
+						<a class="underline underline-offset-4" href="/admin/globals/show">Show settings</a> when you are ready.
+					</p>
+				{/if}
+			{:else}
+				<p class="mt-2 max-w-prose text-sm text-(--color-muted)">
+					New episodes published at {followedHost} do not appear here by themselves. Check now picks them up once. If the
+					show is staying at {followedHost} and this site is its website, follow the feed and it will look about once an
+					hour.
+				</p>
+			{/if}
+			<p class="mt-3 text-sm">
+				{#if checked}
+					<span class={checked.ok ? '' : 'text-(--color-danger)'} role="status">{checked.message}</span>
+				{:else if data.lastCheck}
+					<span class="text-(--color-muted)">Last checked {data.lastCheck.when}.</span>
+					<span class={data.lastCheck.ok ? '' : 'text-(--color-danger)'}>{data.lastCheck.message}</span>
+				{:else}
+					<span class="text-(--color-muted)">Not checked since the import.</span>
+				{/if}
+			</p>
+			{#if checked?.results.length}
+				<ul class="mt-2 max-w-prose space-y-1 text-sm text-(--color-muted)">
+					{#each checked.results as result (result.guid)}
+						<li>
+							<span class="text-(--color-fg)">{result.title ?? result.guid}</span>:
+							{#if result.status === 'added'}added{:else if result.status === 'updated'}{result.changed?.join(', ')} updated{:else if result.status === 'failed'}{result.message}{:else}left as it is{/if}{#if result.kept?.length}{' '}(kept as edited here: {result.kept.join(', ')}){/if}
+						</li>
+					{/each}
+				</ul>
+			{/if}
+			{#if checkError}
+				<p class="mt-2 text-sm text-(--color-danger)" role="alert">{checkError}</p>
+			{/if}
+			<div class="mt-3 flex flex-wrap items-center gap-2">
+				<button type="button" class={secondary} disabled={checking || running} onclick={checkNow}>
+					{checking ? 'Checking…' : 'Check now'}
+				</button>
+				{#if data.follows}
+					<button type="button" class={secondary} disabled={switching} onclick={() => setFollowing(false)}>Stop following</button>
+				{:else}
+					<button type="button" class={secondary} disabled={switching} onclick={() => setFollowing(true)}>Follow this feed</button>
+				{/if}
+			</div>
+		</section>
+	{/if}
 
 	<section class="{card} mt-6" aria-labelledby="feed-title">
 		<h2 id="feed-title" class="font-semibold">1. The feed</h2>
@@ -411,16 +543,35 @@
 
 			<fieldset class="mt-5 space-y-3 text-sm" disabled={started}>
 				<legend class="sr-only">Options</legend>
-				<label class="flex gap-3">
-					<input type="checkbox" class={check} bind:checked={keepHidden} />
-					<span>
-						<span class="font-medium">Keep this site out of search for now</span>
-						<span class="block text-(--color-muted)">
-							The show is already public at its current host. Until you move it here, this copy asks search engines and podcast directories
-							not to list it, so there are not two of the same show. Turn it off in Show settings when you move.
+				{#if firstImport}
+				<div role="radiogroup" aria-labelledby="purpose-title" class="space-y-3 rounded-(--radius) border border-(--color-border) bg-(--color-bg) p-3">
+					<p id="purpose-title" class="font-medium">What is this site for?</p>
+					<label class="flex gap-3">
+						<input type="radio" class={check} name="purpose" value="move" bind:group={purpose} />
+						<span>
+							<span class="font-medium">A new home for the show</span>
+							<span class="block text-(--color-muted)">
+								You are moving it here. Until you do, this copy is kept out of search and out of podcast directories, so
+								there are not two of the same show. You turn that off in Show settings when you move.
+							</span>
 						</span>
-					</span>
-				</label>
+					</label>
+					<label class="flex gap-3">
+						<input type="radio" class={check} name="purpose" value="website" bind:group={purpose} disabled={!feed.feedUrl} />
+						<span>
+							<span class="font-medium">A website for the show, which stays where it is</span>
+							<span class="block text-(--color-muted)">
+								{#if feed.feedUrl}
+									You keep publishing at your host. New episodes appear here by themselves, Subscribe buttons point at
+									your host’s feed, and this site can be found in search straight away.
+								{:else}
+									Needs the feed’s address to follow. This feed was read from a file.
+								{/if}
+							</span>
+						</span>
+					</label>
+				</div>
+				{/if}
 				<label class="flex gap-3">
 					<input type="checkbox" class={check} bind:checked={useDetails} />
 					<span>
@@ -463,6 +614,18 @@
 						</span>
 					</label>
 				{/if}
+				{#if stale.length}
+					<label class="flex gap-3">
+						<input type="checkbox" class={check} bind:checked={refresh} />
+						<span>
+							<span class="font-medium">Bring the {plural(stale.length, 'episode')} already here up to date</span>
+							<span class="block text-(--color-muted)">
+								Where the feed’s title, notes, date, audio or cover has changed since. A field you have edited on this
+								site is kept as you left it.
+							</span>
+						</span>
+					</label>
+				{/if}
 				{#if fresh.length > 10}
 					<label class="flex flex-wrap items-center gap-3">
 						<span class="font-medium">How many</span>
@@ -481,7 +644,7 @@
 			{#if !started}
 				<div class="mt-5 flex flex-wrap items-center gap-3">
 					<button type="button" class={primary} disabled={!chosen.length && !useDetails} onclick={() => run(true)}>
-						{chosen.length ? `Import ${plural(chosen.length, 'episode')}` : 'Save show details'}
+						{!chosen.length ? 'Save show details' : !fresh.length ? `Check ${plural(chosen.length, 'episode')}` : `Import ${plural(chosen.length, 'episode')}`}
 					</button>
 					{#if !fresh.length}
 						<p class="text-sm text-(--color-muted)">Every episode in this feed is already here.</p>
@@ -500,9 +663,11 @@
 				{:else if finished}
 					Done.
 					{#if added.length}Added {plural(added.length, 'episode')}{publish ? '' : added.length === 1 ? ' as a draft' : ' as drafts'}.{/if}
-					{#if already}{number.format(already)} {already === 1 ? 'was' : 'were'} already here.{/if}
+					{#if updated.length}Updated {plural(updated.length, 'episode')} from the feed.{/if}
+					{#if already}{number.format(already)} {already === 1 ? 'was' : 'were'} already here{refresh ? ' and up to date' : ''}.{/if}
+					{#if keptHere.length}{number.format(keptHere.length)} kept {keptHere.length === 1 ? 'a field' : 'fields'} as edited here.{/if}
 					{#if failed.length}{number.format(failed.length)} could not be saved.{/if}
-					{#if !added.length && !already && !failed.length}Nothing to add.{/if}
+					{#if !added.length && !already && !failed.length && !updated.length}Nothing to add.{/if}
 				{:else}
 					Stopped after {number.format(done)} of {number.format(total)}.
 				{/if}
@@ -563,7 +728,29 @@
 				</details>
 			{/if}
 
-			{#if finished && added.length}
+			{#if finished && added.length && (firstImport ? purpose === 'website' : data.follows)}
+				<div class="mt-5 border-t border-(--color-border) pt-4 text-sm text-(--color-muted)">
+					<p class="font-medium text-(--color-fg)">What is true now</p>
+					<ul class="mt-2 max-w-prose list-disc space-y-1.5 pl-5">
+						<li>
+							Nothing has changed at your host. You publish there as before, and your listing in Apple Podcasts or
+							Spotify is untouched.
+						</li>
+						<li>
+							This site looks at your host’s feed about once an hour, after someone visits, and adds what is new. The
+							card at the top of this page says when it last looked, and has a Check now button.
+						</li>
+						<li>
+							Every episode plays from your host, which still counts the downloads. The Downloads page here will stay
+							empty.
+						</li>
+						<li>
+							Transcripts, chapters, people and topics added here are yours to keep: a refresh from the feed never
+							touches them.
+						</li>
+					</ul>
+				</div>
+			{:else if finished && added.length}
 				<div class="mt-5 border-t border-(--color-border) pt-4 text-sm text-(--color-muted)">
 					<p class="font-medium text-(--color-fg)">What is true now</p>
 					<ul class="mt-2 max-w-prose list-disc space-y-1.5 pl-5">

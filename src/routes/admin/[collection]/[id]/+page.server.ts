@@ -6,7 +6,14 @@ import { loadRelOptions } from 'highseam/admin/server.js';
 import { changedFields } from 'highseam/admin/version-diff.js';
 import { APIError, ValidationError, type Doc } from 'highseam/core/types.js';
 import { audioChange, audioFacts, episodeAudioFacts } from '$lib/talehoard/audioFacts';
-import { stores } from '$lib/talehoard/load';
+import { stores, getShow } from '$lib/talehoard/load';
+
+/** The host an episode is refreshed from: set when the site follows a feed and this episode came from it. */
+async function followedFrom(st: ReturnType<typeof stores>, doc: Doc): Promise<string | null> {
+	if (typeof doc.guid !== 'string' || !doc.audioUrl || doc.audio || doc.source === 'external') return null;
+	const show = await getShow(st).catch(() => null);
+	return show?.follows ? new URL(show.feedHref).host : null;
+}
 
 export const load: PageServerLoad = async ({ locals, params, url, platform }) => {
 	const { cms, user } = locals;
@@ -115,6 +122,8 @@ export const load: PageServerLoad = async ({ locals, params, url, platform }) =>
 					: params.collection === 'episodes'
 						? await episodeAudioFacts(stores(locals, platform), formDoc as Doc, user)
 						: null,
+			// Talehoard: this episode comes from the feed the site follows, and is refreshed from it.
+			followed: params.collection === 'episodes' ? await followedFrom(stores(locals, platform), formDoc as Doc) : null,
 			// Talehoard: the draft's audio is not what listeners are getting.
 			listenChange:
 				params.collection === 'episodes' ? await audioChange(stores(locals, platform), doc as Doc, formDoc as Doc, user) : null,

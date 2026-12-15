@@ -3,6 +3,7 @@ import { env as privateEnv } from '$env/dynamic/private';
 import { createCMSHandle } from 'highseam/server/index.js';
 import cmsConfig from './cms.config';
 import { installSecret, usableSecret } from '$lib/talehoard/installSecret';
+import { followInBackground } from '$lib/talehoard/import/refresh';
 import { getShow, stores } from '$lib/talehoard/load';
 import { elsewhere } from '$lib/talehoard/url';
 
@@ -29,6 +30,8 @@ export const handle: Handle = async ({ event, resolve }) => {
 			const path = inner.url.pathname;
 			if (inner.locals.cms && path !== '/admin' && !path.startsWith('/admin/') && !path.startsWith('/api/')) {
 				const show = await getShow(stores(inner.locals, inner.platform)).catch(() => null);
+				// A site that follows a show at its host looks at that feed about once an hour, after a visit.
+				if (inner.request.method === 'GET') followInBackground(inner, show);
 				const target = elsewhere(inner.url, inner.request.method, show?.siteAddress ?? null);
 				if (target) return new Response(null, { status: 301, headers: { location: target, 'cache-control': 'public, max-age=300' } });
 			}

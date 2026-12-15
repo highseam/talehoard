@@ -443,6 +443,14 @@
 	/>
 {/if}
 
+{#if data.followed}
+	<p class="mb-4 max-w-2xl rounded-(--radius) border border-(--color-border) bg-(--color-elevate) px-4 py-2.5 text-sm">
+		This episode comes from the show’s feed at {data.followed}. Its title, show notes, release date, audio and cover are
+		kept in step with that feed. Change one of them here and this site keeps your version of that field from then on.
+		Transcript, chapters, people and topics are this site’s own.
+	</p>
+{/if}
+
 <!-- People look for this on the transcript tab, where the form has no room for
      a button. Say it here, in sight whichever tab is open, while it applies. -->
 {#if needsTranscript}

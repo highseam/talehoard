@@ -37,7 +37,7 @@
 			name: show.title,
 			description: show.description,
 			url: data.origin,
-			webFeed: `${data.origin}/feed.xml`,
+			webFeed: absolute(data.origin, show.feedHref),
 			...(artwork ? { image: artwork } : {}),
 			...(show.author ? { author: { '@type': 'Organization', name: show.author } } : {})
 		}).replace(/</g, '\\u003c')
@@ -87,7 +87,7 @@
 				{#each show.links as link (link.url)}
 					<a href={link.url} rel="noopener">{platformLabel(link.platform)}</a>
 				{/each}
-				<a href="/feed.xml">any podcast app (RSS)</a>
+				<a href={show.feedHref}>any podcast app (RSS)</a>
 			</p>
 			{#if show.support[0]}
 				<p class="back">

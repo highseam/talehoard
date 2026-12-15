@@ -27,7 +27,7 @@
 
 <svelte:head>
 	{#if data.show.hidden}<meta name="robots" content="noindex, nofollow" />{/if}
-	<link rel="alternate" type="application/rss+xml" title={data.show.title} href="/feed.xml" />
+	<link rel="alternate" type="application/rss+xml" title={data.show.title} href={data.show.feedHref} />
 	{#if font}<link rel="preload" as="font" type="font/woff2" href={font} crossorigin="anonymous" />{/if}
 	<!-- The browser's own chrome matches the page on phones. -->
 	{#if scheme === 'auto'}
@@ -45,7 +45,7 @@
 			<a class="brand" href="/">{data.show.title}</a>
 			<nav aria-label="Site">
 				<a href="/">Episodes</a>
-				<a class="rss" href="/feed.xml">RSS</a>
+				<a class="rss" href={data.show.feedHref}>RSS</a>
 				{#if data.show.support[0]}
 					<a href={data.show.support[0].url} rel="noopener" title={data.show.support[0].label}>Support</a>
 				{/if}
@@ -60,7 +60,7 @@
 	<footer class="site-footer">
 		<div class="th-wrap foot th-muted">
 			<span>{data.show.copyright ?? data.show.title}</span>
-			<a href="/feed.xml">Podcast feed</a>
+			<a href={data.show.feedHref}>Podcast feed</a>
 		</div>
 	</footer>
 

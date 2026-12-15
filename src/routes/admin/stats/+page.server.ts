@@ -1,7 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import type { Doc } from 'highseam/core/types.js';
 import type { PageServerLoad } from './$types';
-import { findAll } from '$lib/talehoard/load';
+import { findAll, getShow, stores } from '$lib/talehoard/load';
 import { utcDay } from '$lib/talehoard/stats';
 import { readReport, type StatsReport } from '$lib/talehoard/statsStore';
 
@@ -29,7 +29,10 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 	const asked = Number(url.searchParams.get('days'));
 	const days = PERIODS.includes(asked) ? asked : 30;
 	const db = platform?.env?.DB;
-	if (!db) return { available: false as const, days, periods: PERIODS };
+	const follows = await getShow(stores(locals, platform))
+		.then((show) => (show.follows ? new URL(show.feedHref).host : null))
+		.catch(() => null);
+	if (!db) return { available: false as const, days, periods: PERIODS, follows };
 
 	const req = { user: locals.user };
 	const [report, episodes, files] = await Promise.all([
@@ -70,5 +73,5 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 	rows.sort((a, b) => b.downloads - a.downloads || b.allTime - a.allTime);
 
 	const { audio: _audio, ...rest } = report;
-	return { available: true as const, days, periods: PERIODS, report: rest satisfies Omit<StatsReport, 'audio'>, rows };
+	return { available: true as const, days, periods: PERIODS, report: rest satisfies Omit<StatsReport, 'audio'>, rows, follows };
 };

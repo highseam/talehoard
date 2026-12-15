@@ -496,6 +496,17 @@ function showGlobal(media: string): GlobalConfig {
 				}
 			},
 			{
+				name: 'follows',
+				label: 'This site follows the feed below',
+				type: 'checkbox',
+				defaultValue: false,
+				admin: {
+					group: 'Moving and importing',
+					description:
+						'For a show that stays at its host. Episodes are published there and appear here by themselves; Subscribe buttons on this site point at the host\'s feed, and this site\'s own feed address sends people there. Turn it off when the show moves here.'
+				}
+			},
+			{
 				name: 'importedFrom',
 				label: 'Imported from',
 				type: 'text',

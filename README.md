@@ -17,6 +17,7 @@ Built on [highseam](https://highseam.com), which supplies the admin, the databas
 - **Plain-language validation** on times, web addresses, slugs, language codes and colours.
 - **Two kinds of episode.** Hosted episodes carry your own audio and appear in your feed. External ones are appearances on someone else's show: an embed and listen links, kept out of your feed.
 - **Import from a feed.** Give `/admin/import` a show at another host (its name, its Apple Podcasts link, its website or its feed address; it finds the feed from any of them) and it brings across the show's details and every episode, with notes, release dates, chapters, credits and (where the feed links them) transcripts. Audio stays at the old host until you move it, so the site works the moment the import ends. See [Import a show](#import-a-show).
+- **A website for a show that stays at its host.** Keep publishing at Libsyn, Podbean, Buzzsprout or wherever the show lives, and let this site follow its feed: new episodes appear here by themselves, corrections made at the host arrive too, and what you add here (transcripts, chapters, people) is never overwritten. See [Follow a show at its host](#follow-a-show-at-its-host).
 - **Move a show here.** One button copies every imported episode's audio (and cover) from the old host into your own storage, a few at a time, and can be stopped and carried on. Then a short checklist sends listeners over: the address to give the old host, a check that its redirect has taken, and the two feed settings that finish the job. See [Move a show here](#move-a-show-here).
 - **RSS feed** at `/feed.xml`, with the iTunes tags directories require and the Podcasting 2.0 tags for transcripts, chapters, people, funding, the show's permanent ID and the feed lock. It lists every published episode, however many there are.
 - **An archive.** The home page shows the newest fifty episodes; older ones are on numbered pages behind it.
@@ -227,7 +228,7 @@ A Spotify link will not do: Spotify does not say where a show's feed lives.
 
 Apple's directory is asked from your browser, not from the site: Apple answers a person's browser and turns a server away.
 
-An import leaves "Keep this site out of search for now" ticked. The show is already public at its current host, and until it moves here a second listed copy helps nobody. Untick it there, or later in Show settings. Then it brings the episodes across ten at a time, with a progress bar and a Stop button.
+The first import asks what the site is for. **A new home for the show** (the default) keeps this copy out of search and out of podcast directories until you move: the show is already public at its current host, and a second listed copy helps nobody. **A website for the show, which stays where it is** makes the site follow the feed, below. Either can be changed later in Show settings. Then it brings the episodes across ten at a time, with a progress bar and a Stop button.
 
 What comes across:
 
@@ -242,17 +243,43 @@ What it is careful about:
 - **Three things are kept exactly**: each episode's GUID, its release date and its audio address. Podcast apps go by them, so a later move looks like the same episodes, not new ones. The show's `podcast:guid` is kept and repeated in the feed too.
 - **Audio is not moved.** An imported episode plays from where its file already is, with whatever stats prefixes its address already carries. The old host goes on serving and counting it; the Downloads page here counts only files stored here. Upload a file to an episode and it takes over from the address.
 - **Nothing is redirected and no directory is told anything.** Apps keep following the old feed until you redirect it yourself.
-- **Running it again is safe.** An episode whose GUID is already here is left exactly as it is, so a second run adds only what is new and never undoes an edit. Show settings remember the feed, so the address is filled in next time.
+- **Running it again is safe.** An episode whose GUID is already here is left exactly as it is, so a second run adds only what is new and never undoes an edit. Show settings remember the feed, so the address is filled in next time. Tick "Bring the episodes already here up to date" and the fields the feed supplies follow the feed where it has changed, except any you have edited here.
 - **A locked feed is not imported.** `<podcast:locked>yes</podcast:locked>` is a show's owner asking other platforms not to copy it. Unlock it at the old host first. Talehoard's own feed has the same lock, under Show settings.
 - **Show notes are cleaned**, not copied as they are: paragraphs, headings, lists, quotes, links and bold or italic survive; images, tables, styles and scripts do not. Links that only worked on the old site (`#t=1:11`, `/sponsors`) become plain text.
 
 Limits worth knowing:
 
-- Import alone gives a website and a second feed for a show still hosted elsewhere. Moving is the next step, below.
+- Import alone gives a website and a second feed for a show still hosted elsewhere. Either follow the feed (next section), and the site has no feed of its own, or move the show here (the section after).
 - Only the show's own artwork is copied by the import. Episode covers come across with the audio, in the move.
 - "Draft from audio" reads an imported episode's audio from its old host, as long as that host answers range requests (see [Draft from audio](#draft-from-audio)).
 - Roles other than host and guest are not credited. JSON and HTML transcripts are not read.
 - A feed's stated file size is passed on as given, and some hosts state none; the feed here then says `length="0"`, as theirs did.
+
+## Follow a show at its host
+
+For a show that is staying where it is. You publish at your host exactly as before; this site is the show's website.
+
+Choose "A website for the show, which stays where it is" on the first import, or press **Follow this feed** on the Import page later. From then on:
+
+- **New episodes appear by themselves.** About once an hour the site reads the host's feed and adds what it has not seen. **Check now** on the Import page does it on the spot, and the page says when the feed was last read and what was found.
+- **Corrections arrive too.** The feed goes on owning what it supplies: title, show notes, excerpt, release date, audio, length, cover, episode and season number, type and the explicit flag. Fix a title or replace a file at the host and it changes here.
+- **What you add here is yours.** Transcript, chapters, people, topics and the page's address are never touched by a refresh.
+- **An edit here wins, field by field.** Change a title on this site and that episode keeps your title from then on, while its other fields still follow the feed. The check says so when it happens ("kept as edited here: title").
+- **There is one feed, and it is the host's.** Subscribe buttons and the page's feed link point at it, and this site's own `/feed.xml` sends anyone who asks there (a temporary redirect, so the address is free to become the real feed if the show ever moves here).
+- **The site is meant to be found.** Following does not keep it out of search. An import done for a move does; turn that off in Show settings.
+- **Downloads are counted by the host.** The audio never passes through this site, so the Downloads page stays empty and says why.
+
+How it decides, and what it does not do:
+
+- For each field the feed supplies, the site remembers what the feed last said and what it held after writing that. A field is updated when the feed's value has changed and the site's has not. Only those two memories are compared, never the feed against the site directly, so the CMS storing notes or dates in its own shape is not mistaken for an edit.
+- An episode imported before the site remembered anything is taken as it stands: a title, date or address that differs from the feed's is assumed to have been edited here and is kept for good; its notes follow the feed from then on.
+- An episode with unpublished changes waiting in a draft is left alone until the draft is published or discarded.
+- An hourly check looks at the feed's 60 newest episodes. To bring every episode up to date, read the feed on the Import page and tick "Bring the episodes already here up to date".
+- An episode removed at the host is not removed here. Unpublish or delete it by hand.
+- **The hourly check rides on visits.** There is no timer to set up: when someone opens a page and an hour has passed since the last look, the site reads the feed once that page is on its way. So a new episode shows up on the first visit after it, not before; a site nobody visits does not check. A real schedule (a Cloudflare cron trigger) would fix that and is not built.
+- Run in a browser against a stand-in host whose feed was changed between checks. Not yet run against a real host or on a deployed site.
+
+Turn it off with **Stop following**, or untick "This site follows the feed below" in Show settings: the site's own feed comes back, and nothing else changes.
 
 ## Move a show here
 
@@ -344,7 +371,8 @@ The list is used when no chapters have been added one by one. Either way they ap
 - **Large files from inside an episode.** The file picker on the episode form still uses the ordinary upload, which tops out around 95 MB. Bigger files go up under Audio first and are then chosen in the episode.
 - **Packaging.** This repo is the framework and its demo in one. The `talehoard` npm package, the `create-talehoard` scaffolder and the starter repo for the Deploy button come after this slice is agreed.
 - **First-run wizard** and setup checklist.
-- **A move that runs without the page open**, and a scheduled re-import for a show that stays at its old host.
+- **A move that runs without the page open**, and a true timer for the feed check of a show that stays at its host (today it rides on visits).
+- **Host integrations.** Publishing from here to a host, or pulling a host's download numbers into the Downloads page, would need each host's own API. Following a feed works with every host and needs none.
 - **Sitemap**, people and topic pages.
 - **M4A durations.** MP3 is read automatically; other formats show no duration yet.
 - **More from the AI step.** Speaker names, formats other than MP3, running without the page open, and show notes.

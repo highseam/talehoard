@@ -234,6 +234,9 @@ async function readShow({ cms }: Stores): Promise<ShowView> {
 	const category = text(doc.category);
 	const subcategory = text(doc.subcategory);
 	const prefixes = Array.isArray(doc.trackingPrefixes) ? doc.trackingPrefixes : [];
+	// A show that stays at its host: this site follows that feed, and sends subscribers to it.
+	const source = remoteUrl(doc.importedFrom);
+	const follows = doc.follows === true && source !== null;
 	return {
 		title: display(doc.title) ?? 'My podcast',
 		description: display(doc.description) ?? '',
@@ -252,6 +255,8 @@ async function readShow({ cms }: Stores): Promise<ShowView> {
 		locked: doc.locked === true,
 		hidden: doc.hidden === true,
 		moved: doc.moved === true,
+		follows,
+		feedHref: follows && source ? source : '/feed.xml',
 		hosts: people(doc.hosts),
 		transcriptLayout: doc.transcriptLayout === 'tabs' || doc.transcriptLayout === 'page' ? doc.transcriptLayout : 'below',
 		links: links(doc.links),

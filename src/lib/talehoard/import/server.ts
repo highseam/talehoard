@@ -24,6 +24,9 @@ import {
 	type ImportOptions
 } from './plan';
 import type { FeedEpisode, FeedShow } from './rss';
+import { readStates, writeStates } from './state';
+import { namesOf, planSync, settle, stateAfterCreate, type FeedField, type SyncState } from './sync';
+import type { D1Database } from '@cloudflare/workers-types';
 
 /** Feeds of long-running daily shows reach tens of megabytes; past this something is wrong. */
 export const MAX_FEED_BYTES = 48 * 1024 * 1024;
@@ -39,8 +42,10 @@ export class FetchProblem extends Error {}
 /**
  * A web address a server may be asked to fetch: http(s), and not plainly
  * this machine or its own network. A first check, not a wall: a redirect
- * can still lead anywhere. Only a logged-in editor can ask for a fetch, and
- * on Workers there is no private network behind the request to reach.
+ * can still lead anywhere. Only a logged-in editor can name an address to
+ * fetch (the site's own hourly look at a feed it follows uses the address an
+ * editor imported from), and on Workers there is no private network behind
+ * the request to reach.
  */
 export function publicUrl(value: unknown): URL | null {
 	if (typeof value !== 'string') return null;
@@ -227,15 +232,41 @@ function chunked<T>(items: T[], size: number): T[][] {
 	return out;
 }
 
-/** Which of these GUIDs already belong to an episode here, published or draft. */
-export async function existingGuids(event: RequestEvent, guids: string[]): Promise<Set<string>> {
-	const { cms, user } = event.locals;
-	const found = new Set<string>();
+/**
+ * Who is saving. An editor pressing a button acts as themselves, with the
+ * CMS's access rules. The site checking its feed by itself has no user: it
+ * acts as the system, which may only ever do what this file does.
+ */
+export interface Actor {
+	cms: App.Locals['cms'];
+	user: Doc | null;
+	/** Where the refresh keeps what it remembers. Absent off Cloudflare, where nothing is remembered. */
+	db?: D1Database | null;
+	system?: boolean;
+}
+
+export const actorOf = (event: RequestEvent): Actor => ({
+	cms: event.locals.cms,
+	user: event.locals.user as Doc | null,
+	db: event.platform?.env?.DB ?? null
+});
+
+const as = <T extends object>(actor: Actor, options: T): T => (actor.system ? { ...options, overrideAccess: true } : options);
+
+/** The episodes here that carry these GUIDs, published or draft, by GUID. */
+async function existingEpisodes(actor: Actor, guids: string[]): Promise<Map<string, Doc>> {
+	const { cms, user } = actor;
+	const found = new Map<string, Doc>();
 	for (const group of chunked([...new Set(guids)], LOOKUP)) {
-		const result = await cms.find({ user }, 'episodes', { where: { guid: { in: group } }, limit: group.length }, { depth: 0 });
-		for (const doc of result.docs) if (typeof doc.guid === 'string') found.add(doc.guid);
+		const result = await cms.find({ user }, 'episodes', { where: { guid: { in: group } }, limit: group.length }, as(actor, { depth: 0 }));
+		for (const doc of result.docs) if (typeof doc.guid === 'string') found.set(doc.guid, doc);
 	}
 	return found;
+}
+
+/** Which of these GUIDs already belong to an episode here, published or draft. */
+export async function existingGuids(event: RequestEvent, guids: string[]): Promise<Set<string>> {
+	return new Set((await existingEpisodes(actorOf(event), guids)).keys());
 }
 
 // --- Show settings ----------------------------------------------------------
@@ -367,7 +398,13 @@ export async function saveShow(event: RequestEvent, changes: Record<string, unkn
 
 export interface EpisodeResult {
 	guid: string;
-	status: 'added' | 'exists' | 'failed';
+	/** `exists`: already here and left as it is. `updated`: already here, and changed to match the feed. */
+	status: 'added' | 'exists' | 'updated' | 'failed';
+	title?: string;
+	/** For `updated`: what changed, in words ("title", "audio"). */
+	changed?: string[];
+	/** Fields the feed changed that were kept as edited here. */
+	kept?: string[];
 	id?: string;
 	slug?: string;
 	/** Why it failed, in words fit to show. */
@@ -377,8 +414,8 @@ export interface EpisodeResult {
 }
 
 /** People documents for these names, made where missing. Returns name → id. */
-async function peopleIds(event: RequestEvent, names: { name: string; role: string }[]): Promise<Map<string, string>> {
-	const { cms, user } = event.locals;
+async function peopleIds(actor: Actor, names: { name: string; role: string }[]): Promise<Map<string, string>> {
+	const { cms, user } = actor;
 	const ids = new Map<string, string>();
 	const wanted = new Map<string, { name: string; role: string }>();
 	for (const person of names) {
@@ -386,7 +423,7 @@ async function peopleIds(event: RequestEvent, names: { name: string; role: strin
 		if (slug && !wanted.has(slug)) wanted.set(slug, person);
 	}
 	for (const group of chunked([...wanted.keys()], LOOKUP)) {
-		const found = await cms.find({ user }, 'people', { where: { slug: { in: group } }, limit: group.length }, { depth: 0 });
+		const found = await cms.find({ user }, 'people', { where: { slug: { in: group } }, limit: group.length }, as(actor, { depth: 0 }));
 		for (const doc of found.docs) {
 			const person = typeof doc.slug === 'string' ? wanted.get(doc.slug) : undefined;
 			if (person) ids.set(person.name, String(doc.id));
@@ -396,7 +433,7 @@ async function peopleIds(event: RequestEvent, names: { name: string; role: strin
 		if (ids.has(person.name)) continue;
 		try {
 			const role = person.role === 'guest' ? 'Guest' : 'Host';
-			const doc = await cms.create({ user }, 'people', { name: person.name, slug, role });
+			const doc = await cms.create({ user }, 'people', { name: person.name, slug, role }, as(actor, {}));
 			ids.set(person.name, String(doc.id));
 		} catch (err) {
 			// A credit is not worth losing the episode over.
@@ -407,24 +444,61 @@ async function peopleIds(event: RequestEvent, names: { name: string; role: strin
 }
 
 /**
- * Save a handful of episodes. An episode whose GUID is already here is left
- * exactly as it is, so running an import twice adds only what is new and
- * never undoes an edit.
+ * Bring an episode that is already here into step with the feed: the fields
+ * the feed supplies, where they have not been edited here (see sync.ts).
+ * Returns null when it is left exactly as it is.
  */
-export async function importEpisodes(
-	event: RequestEvent,
+async function refreshEpisode(
+	actor: Actor,
+	doc: Doc,
+	fed: Record<string, unknown>,
+	before: SyncState | null
+): Promise<{ result: Pick<EpisodeResult, 'status' | 'changed' | 'kept'>; state: SyncState | null }> {
+	const { cms, user } = actor;
+	const plan = planSync(doc, fed, before);
+	const kept = plan.kept.length ? namesOf(plan.kept) : undefined;
+	const fields = Object.keys(plan.changes) as FeedField[];
+	if (!fields.length) return { result: { status: 'exists', kept }, state: plan.remember ? plan.state : null };
+
+	const id = String(doc.id);
+	const published = doc._status === 'published';
+	if (published) {
+		// Changes waiting in a draft would put the old values back when published. Leave the
+		// episode, and what is remembered about it, until the draft is published or discarded.
+		const draft = await cms.findByID({ user }, 'episodes', id, as(actor, { depth: 0, draft: true }));
+		if (draft._status === 'draft' || (draft.updatedAt ?? '') > (doc.updatedAt ?? '')) {
+			return { result: { status: 'exists', kept: ['unpublished changes here'] }, state: null };
+		}
+	}
+	const saved = await cms.update({ user }, 'episodes', id, plan.changes, as(actor, { depth: 0, draft: !published }));
+	return { result: { status: 'updated', changed: namesOf(fields), kept }, state: settle(plan, saved) };
+}
+
+/**
+ * Save a handful of episodes read from a feed.
+ *
+ * An episode whose GUID is not here yet is added. One that is here is left
+ * exactly as it is, so running an import twice adds only what is new and
+ * never undoes an edit, unless `update` is on: then the fields the feed
+ * supplies follow the feed, except where they were edited here.
+ */
+export async function saveEpisodes(
+	actor: Actor,
 	episodes: FeedEpisode[],
-	options: ImportOptions
+	options: ImportOptions,
+	mode: { update: boolean } = { update: false }
 ): Promise<EpisodeResult[]> {
-	const { cms, user } = event.locals;
-	const have = await existingGuids(event, episodes.map((e) => e.guid));
+	const { cms, user, db } = actor;
+	const have = await existingEpisodes(actor, episodes.map((e) => e.guid));
 	const fresh = episodes.filter((e) => !have.has(e.guid));
+	const states = mode.update && db ? await readStates(db, [...have.keys()]) : new Map<string, SyncState>();
+	const remember: [string, SyncState][] = [];
 
 	// Addresses already taken, among the ones this batch would like.
 	const taken = new Set<string>();
 	const wantedSlugs = [...new Set(fresh.map((e) => slugify(e.title).slice(0, 80).replace(/-+$/, '') || 'episode'))];
 	for (const group of chunked(wantedSlugs, LOOKUP)) {
-		const found = await cms.find({ user }, 'episodes', { where: { slug: { in: group } }, limit: group.length }, { depth: 0 });
+		const found = await cms.find({ user }, 'episodes', { where: { slug: { in: group } }, limit: group.length }, as(actor, { depth: 0 }));
 		for (const doc of found.docs) if (typeof doc.slug === 'string') taken.add(doc.slug);
 	}
 
@@ -433,12 +507,26 @@ export async function importEpisodes(
 		...c.hosts.map((name) => ({ name, role: 'host' })),
 		...c.guests.map((name) => ({ name, role: 'guest' }))
 	]);
-	const people = everyone.length ? await peopleIds(event, everyone) : new Map<string, string>();
+	const people = everyone.length ? await peopleIds(actor, everyone) : new Map<string, string>();
 
 	const results: EpisodeResult[] = [];
+	const added = new Set<string>();
 	for (const episode of episodes) {
-		if (have.has(episode.guid)) {
-			results.push({ guid: episode.guid, status: 'exists' });
+		const here = have.get(episode.guid);
+		if (here || added.has(episode.guid)) {
+			if (!here || !mode.update) {
+				results.push({ guid: episode.guid, status: 'exists' });
+				continue;
+			}
+			try {
+				const { result, state } = await refreshEpisode(actor, here, episodeDraft(episode, options).fields, states.get(episode.guid) ?? null);
+				if (state) remember.push([episode.guid, state]);
+				results.push({ guid: episode.guid, title: episode.title, id: String(here.id), slug: String(here.slug), ...result });
+			} catch (err) {
+				const known = err instanceof ValidationError || err instanceof APIError;
+				if (!known) console.error('[talehoard] refresh failed for', episode.guid, err);
+				results.push({ guid: episode.guid, title: episode.title, status: 'failed', message: known ? (err as Error).message : 'Something went wrong updating this one.' });
+			}
 			continue;
 		}
 		try {
@@ -463,10 +551,12 @@ export async function importEpisodes(
 				if (chapters.length) fields.chapters = chapterRows(chapters);
 			}
 
-			const doc = await cms.create({ user }, 'episodes', fields, { draft: !options.publish, depth: 0 });
-			have.add(episode.guid);
+			const doc = await cms.create({ user }, 'episodes', fields, as(actor, { draft: !options.publish, depth: 0 }));
+			added.add(episode.guid);
+			remember.push([episode.guid, stateAfterCreate(fields, doc)]);
 			results.push({
 				guid: episode.guid,
+				title: episode.title,
 				status: 'added',
 				id: String(doc.id),
 				slug: String(doc.slug),
@@ -478,12 +568,25 @@ export async function importEpisodes(
 			if (!known) console.error('[talehoard] import failed for', episode.guid, err);
 			results.push({
 				guid: episode.guid,
+				title: episode.title,
 				status: 'failed',
 				message: known ? (err as Error).message : 'Something went wrong saving this one.'
 			});
 		}
 	}
+	// What is remembered is a convenience for the next refresh; failing to keep it must not fail the import.
+	if (db && remember.length) await writeStates(db, remember).catch((err) => console.warn('[talehoard] could not remember feed state', err));
 	return results;
+}
+
+/** Save a handful of episodes as the editor who asked. See `saveEpisodes`. */
+export async function importEpisodes(
+	event: RequestEvent,
+	episodes: FeedEpisode[],
+	options: ImportOptions,
+	mode: { update: boolean } = { update: false }
+): Promise<EpisodeResult[]> {
+	return saveEpisodes(actorOf(event), episodes, options, mode);
 }
 
 /** For the import page: is this document the show as first installed, untouched? */

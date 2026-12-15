@@ -74,6 +74,8 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 		counts,
 		show: { title: show.title, artworkUrl: show.artworkUrl },
 		feedUrl: `${show.siteAddress ?? url.origin}/feed.xml`,
+		/** The show stays at its host and this site follows that feed: there is no feed here to submit anywhere. */
+		follows: show.follows ? { feed: show.feedHref, host: new URL(show.feedHref).host } : null,
 		address: {
 			/** Where this admin is being used right now. */
 			here: url.origin,

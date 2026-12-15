@@ -83,6 +83,28 @@
 	</div>
 </div>
 
+{#if data.follows}
+	<section class="mb-8 rounded-xl border border-(--color-border) bg-(--color-elevate) p-5" aria-labelledby="follows-title">
+		<h2 id="follows-title" class="font-semibold">This site follows the show at {data.follows.host}</h2>
+		<p class="mt-2 max-w-prose text-sm text-(--color-muted)">
+			The show is published there, and that is the feed podcast apps use. Episodes published there appear here by
+			themselves, about an hour later at most once someone visits. There is no feed here to submit anywhere: this
+			site’s feed address sends people to the host’s.
+		</p>
+		<p class="mt-3 text-sm">
+			<a class="font-medium underline decoration-(--color-border) underline-offset-4 hover:decoration-(--color-fg)" href="/admin/import">
+				See when it last checked, or check now
+			</a>
+		</p>
+		{#if data.hidden}
+			<p class="mt-4 rounded-(--radius) border border-(--color-border) bg-(--color-bg) px-3 py-2 text-sm">
+				<strong class="font-medium">This site is being kept out of search.</strong>
+				A website for the show is meant to be found: turn that off in
+				<a class="underline" href="/admin/globals/show">Show settings</a> when you are ready.
+			</p>
+		{/if}
+	</section>
+{:else}
 <section class="mb-8 rounded-xl border border-(--color-border) bg-(--color-elevate) p-5" aria-labelledby="setup-title">
 	<div class="flex flex-wrap items-baseline justify-between gap-2">
 		<h2 id="setup-title" class="font-semibold">
@@ -190,6 +212,7 @@
 		</p>
 	{/if}
 </section>
+{/if}
 
 <section class="mb-8" aria-labelledby="recent-title">
 	<div class="mb-3 flex items-baseline justify-between">

@@ -20,6 +20,8 @@ const show: ShowView = {
 	locked: false,
 	hidden: false,
 	moved: false,
+	follows: false,
+	feedHref: '/feed.xml',
 	hosts: [],
 	transcriptLayout: 'below',
 	links: [],
