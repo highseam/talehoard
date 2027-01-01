@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clearPosition, resumePosition, savePosition, savedRate, saveRate } from './playerStore';
+import { clearPosition, reachedPosition, resumePosition, saveReached, savePosition, savedRate, saveRate } from './playerStore';
 
 function memory(initial: Record<string, string> = {}) {
 	const data = new Map(Object.entries(initial));
@@ -68,5 +68,17 @@ describe('rate', () => {
 		expect(savedRate([1, 2], store)).toBeNull();
 		expect(savedRate([1, 2], memory({ 'talehoard:rate': 'fast' }))).toBeNull();
 		expect(savedRate([1, 2], null)).toBeNull();
+	});
+});
+
+describe('reached', () => {
+	it('only moves forward, and outlives finishing the episode', () => {
+		const store = memory();
+		saveReached('one', 300, store);
+		saveReached('one', 120, store);
+		savePosition('one', 120, store);
+		clearPosition('one', store);
+		expect(reachedPosition('one', store)).toBe(300);
+		expect(reachedPosition('two', store)).toBe(0);
 	});
 });

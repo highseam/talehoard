@@ -29,6 +29,7 @@ Built on [highseam](https://highseam.com), which supplies the admin, the databas
 - **Audio of any practical size.** Under Audio, a file goes to storage in pieces, three at a time, so an episode is not limited by what one request can carry (the old ceiling was 95 MB; it is now 2 GB). An interrupted upload carries on from where it stopped, even after the page was closed: choose the same file again. When it is in, one button starts a draft episode around it.
 - **Durations read from the file.** The first time an episode is shown, a few kilobytes of the MP3 are read to get its exact length. Nothing to type in.
 - **Public site**: home page, episode pages with show notes, chapters and transcript. Clicking a chapter or a transcript line plays from that point.
+- **A storybook, if you have pictures.** Give chapters a picture each and the episode page shows one large picture that changes as the story plays, with the line being spoken. Pictures further on than the listener has got stay hidden. They go in the feed's chapters file too. See [Chapters](#chapters).
 - **Persistent player** with skip, speed and scrubbing, plus lock-screen controls. It remembers where each episode was left and the chosen speed, shows when audio is buffering, and takes keyboard shortcuts: space or K to play and pause, J and L (or the arrow keys) to skip.
 - **Links to a moment.** `?t=2:05` on an episode URL starts playback there, and every transcript timestamp is such a link.
 - **Embeddable player** at `/embed/<slug>` for other sites, with copy-paste code on each episode page.
@@ -136,7 +137,7 @@ src/lib/talehoard/      the framework: everything podcast-specific
   pages.ts              pages: their blocks, the menu, the ready-made starts (tested)
   transcript.ts         transcript parser and WebVTT writer
   load.ts               CMS documents → view models
-  player.svelte.ts      player state
+  player.svelte.ts      player state, including which chapter picture to show
   components/           player, play button, chapters, transcript, embed
   themes/               base.css is the token contract; one small file per theme
   themes.ts             theme list, accent colour handling
@@ -381,6 +382,8 @@ Add them one by one, or paste a list into "Chapters, as a list": one per line, t
 12:30 - The hemlock
 [41:05] What the rooster was for
 ```
+
+**Pictures.** A chapter added one by one can have a picture, square for preference. Started with a list? Press **Add chapter pictures** at the top of the episode: it turns the list into rows, in the draft. With pictures, the episode page becomes a storybook that can fill the screen, and the player bar and the phone's lock screen are given the same picture. A chapter without one keeps the picture before it. Podcast apps that read Podcasting 2.0 chapters get the pictures in the chapters file; what each app does with them varies, and an app may show later pictures early.
 
 The list is used when no chapters have been added one by one. Either way they appear on the episode page (click one to play from there) and in the feed as Podcasting 2.0 chapters.
 

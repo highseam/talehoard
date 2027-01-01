@@ -54,7 +54,11 @@
 		if (!unsaved) return data.episode;
 		const merged: Record<string, unknown> = { ...data.doc };
 		for (const field of LIVE_FIELDS) if (field in unsaved) merged[field] = unsaved[field];
-		return toEpisode(merged as Doc, 'full', data.show);
+		const live = toEpisode(merged as Doc, 'full', data.show);
+		// The form knows a chapter's picture only by id. Ones already saved can still be shown.
+		const images = new Map(data.episode.chapters.map((chapter) => [chapter.imageId, chapter.image]));
+		for (const chapter of live.chapters) if (chapter.imageId) chapter.image = images.get(chapter.imageId);
+		return live;
 	});
 </script>
 

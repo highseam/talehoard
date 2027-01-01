@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chaptersFromText } from './chapters';
+import { chaptersFromText, chapterAt, pictureAt } from './chapters';
 
 describe('chaptersFromText', () => {
 	it('reads one chapter per line, a time then a title', () => {
@@ -38,5 +38,18 @@ describe('chaptersFromText', () => {
 	it('gives nothing for nothing', () => {
 		expect(chaptersFromText('')).toEqual({ chapters: [], bad: [] });
 		expect(chaptersFromText(null)).toEqual({ chapters: [], bad: [] });
+	});
+});
+
+describe('pictures', () => {
+	const list = [{ start: 0 }, { start: 60, image: 'shore' }, { start: 120 }, { start: 180, image: 'hall' }];
+
+	it('finds the chapter being played', () => {
+		expect([0, 59, 60, 500].map((time) => chapterAt(list, time))).toEqual([0, 0, 1, 3]);
+		expect(chapterAt([{ start: 5 }], 1)).toBe(-1);
+	});
+
+	it('keeps the last picture through a chapter without one, and shows none before the first', () => {
+		expect([10, 61, 130, 181].map((time) => pictureAt(list, time))).toEqual([null, 'shore', 'shore', 'hall']);
 	});
 });

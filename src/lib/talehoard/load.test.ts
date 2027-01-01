@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CMS } from 'highseam/core/cms.js';
-import { findAll, storageKey, toEpisode } from './load';
+import { findAll, getEpisode, storageKey, toEpisode, toPlayerEpisode } from './load';
 import type { Doc } from 'highseam/core/types.js';
 
 const doc = {
@@ -230,5 +230,38 @@ describe('people and the show', () => {
 		expect(episode.hosts).toEqual([
 			{ id: 'p1', name: 'Maya', slug: 'maya', role: null, bio: null, photoUrl: '/media/k/maya.jpg', links: [{ label: 'Website', url: 'https://maya.example' }] }
 		]);
+	});
+});
+
+describe('chapter pictures', () => {
+	const pictured = {
+		...doc,
+		hosts: [],
+		chapters: [
+			{ start: '0:00', title: 'One', image: 'm1' },
+			{ start: '1:00', title: 'Two' },
+			{ start: '2:00', title: 'Three', image: 'gone' }
+		]
+	} as unknown as Doc;
+
+	it('fetches them in one query, and leaves out one that has been deleted', async () => {
+		const asked: unknown[] = [];
+		const cms = {
+			findGlobal: async () => ({ title: 'Show', hosts: [] }),
+			find: async (_: unknown, slug: string, args: unknown) => {
+				if (slug === 'episodes') return { docs: [pictured] };
+				asked.push(args);
+				return { docs: [{ id: 'm1', url: '/media/one.jpg', alt: 'A shore' }] };
+			}
+		} as unknown as CMS;
+		const episode = await getEpisode({ cms }, 'the-crowd');
+		expect(asked).toEqual([{ where: { id: { in: ['m1', 'gone'] } }, limit: 2 }]);
+		expect(episode?.chapters.map((c) => c.image?.url)).toEqual(['/media/one.jpg', undefined, undefined]);
+	});
+
+	it('tells the player there are some, from a list too', () => {
+		const show = { title: 'Show', artworkUrl: null } as never;
+		expect(toPlayerEpisode(toEpisode(pictured, 'list'), show)?.pictured).toBe(true);
+		expect(toPlayerEpisode(toEpisode(doc, 'list'), show)).not.toHaveProperty('pictured');
 	});
 });

@@ -4,7 +4,7 @@
  * in Player.svelte, mounted once in the site layout so playback carries on
  * across page navigation.
  */
-import { clearPosition, resumePosition, savedRate, savePosition, saveRate } from './playerStore';
+import { clearPosition, reachedPosition, resumePosition, savedRate, savePosition, saveRate, saveReached } from './playerStore';
 import type { PlayerEpisode } from './types';
 
 export const RATES = [1, 1.25, 1.5, 2, 0.75];
@@ -18,7 +18,11 @@ export const player = $state({
 	duration: 0,
 	rate: 1,
 	/** A seek the audio element should apply as soon as it can. */
-	pendingSeek: null as number | null
+	pendingSeek: null as number | null,
+	/** The furthest point heard of this episode, now or on an earlier visit. */
+	reached: 0,
+	/** Chapter pictures of the episode playing, for the lock screen and the bar. */
+	pictures: [] as { start: number; image?: string }[]
 });
 
 export function isCurrent(slug: string): boolean {
@@ -35,6 +39,8 @@ export function play(episode: PlayerEpisode, at?: number): void {
 		rememberPosition();
 		const start = at ?? resumePosition(episode.slug, episode.duration) ?? 0;
 		player.episode = episode;
+		player.pictures = [];
+		player.reached = reachedPosition(episode.slug);
 		player.currentTime = start;
 		player.duration = episode.duration ?? 0;
 		if (start > 0) player.pendingSeek = start;
@@ -67,12 +73,18 @@ export function restorePreferences(): void {
 
 /** Remember where the current episode is up to. */
 export function rememberPosition(): void {
-	if (player.episode && player.currentTime > 0) savePosition(player.episode.slug, player.currentTime);
+	if (player.episode && player.currentTime > 0) {
+		savePosition(player.episode.slug, player.currentTime);
+		saveReached(player.episode.slug, player.reached);
+	}
 }
 
 /** The episode played to the end: next time it should start from the top. */
 export function finished(): void {
-	if (player.episode) clearPosition(player.episode.slug);
+	if (player.episode) {
+		saveReached(player.episode.slug, player.reached);
+		clearPosition(player.episode.slug);
+	}
 	player.playing = false;
 }
 

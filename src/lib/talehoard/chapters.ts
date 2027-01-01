@@ -17,6 +17,19 @@ export interface ListedChapter {
 	url: string | null;
 }
 
+/** The chapter being played at `time`, by its place in the list. -1 before the first one starts. */
+export function chapterAt(chapters: { start: number }[], time: number): number {
+	let index = -1;
+	for (let i = 0; i < chapters.length; i++) if (chapters[i].start <= time + 0.25) index = i;
+	return index;
+}
+
+/** The picture to show at `time`. A chapter without one keeps the picture before it. */
+export function pictureAt<T>(chapters: { start: number; image?: T }[], time: number): T | null {
+	for (let i = chapterAt(chapters, time); i >= 0; i--) if (chapters[i].image) return chapters[i].image!;
+	return null;
+}
+
 const LINE = /^(?:[-*•]\s*)?[([]?((?:\d{1,2}:)?\d{1,2}:\d{2})[)\]]?\s*(?:[-–—:|]\s*)?(\S.*)$/;
 const TRAILING_URL = /\s+(https?:\/\/\S+)$/;
 

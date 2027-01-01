@@ -18,6 +18,10 @@ export interface ChapterView {
 	start: number;
 	title: string;
 	url: string | null;
+	/** Media document of the chapter's picture, when it has one. */
+	imageId?: string;
+	/** The picture itself. Filled in for a single episode, not in lists. */
+	image?: { url: string; alt: string };
 }
 
 export interface ListenLink {
@@ -169,4 +173,6 @@ export interface PlayerEpisode {
 	audioUrl: string;
 	duration: number | null;
 	coverUrl: string | null;
+	/** Its chapters have pictures: the player fetches them when it starts. */
+	pictured?: boolean;
 }

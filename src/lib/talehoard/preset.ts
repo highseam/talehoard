@@ -341,11 +341,20 @@ function episodesCollection(media: string): CollectionConfig {
 				name: 'chapters',
 				label: 'Chapters, one by one',
 				type: 'array',
-				admin: { group: 'Chapters & transcript' },
+				admin: {
+					group: 'Chapters & transcript',
+					description: 'Give chapters a picture and the episode becomes a storybook: the picture changes as it plays. One without keeps the picture before it.'
+				},
 				fields: [
 					{ name: 'start', type: 'text', required: true, validate: isTime, admin: { placeholder: '12:30' } },
 					{ name: 'title', type: 'text', required: true },
-					{ name: 'url', type: 'text', validate: isUrl, admin: { placeholder: 'Optional link' } }
+					{ name: 'url', type: 'text', validate: isUrl, admin: { placeholder: 'Optional link' } },
+					{
+						name: 'image',
+						label: 'Picture (optional, square)',
+						type: 'upload',
+						relationTo: media
+					}
 				]
 			},
 			{

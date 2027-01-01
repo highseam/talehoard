@@ -114,7 +114,10 @@ function people(value: unknown): PersonView[] {
 /** Chapters added as rows, or, when there are none, the ones written as a list. */
 function chapters(value: unknown, listed?: unknown): ChapterView[] {
 	const rows = (Array.isArray(value) ? value : [])
-		.map((row) => ({ start: parseTime(row?.start), title: display(row?.title), url: text(row?.url) }))
+		.map((row) => {
+			const imageId = typeof row?.image === 'string' ? text(row.image) : (asDoc(row?.image)?.id as string | undefined);
+			return { start: parseTime(row?.start), title: display(row?.title), url: text(row?.url), ...(imageId ? { imageId } : {}) };
+		})
 		.filter((c): c is ChapterView => c.start !== null && c.title !== null)
 		.sort((a, b) => a.start - b.start);
 	if (rows.length) return rows;
@@ -394,6 +397,18 @@ async function out(st: Stores, docs: Doc[]): Promise<EpisodeView[]> {
 	return episodes;
 }
 
+/** Chapter pictures, all in one query: a reference inside a row is not filled in by the CMS. */
+async function addPictures(st: Stores, episode: EpisodeView): Promise<void> {
+	const wanted = [...new Set(episode.chapters.flatMap((c) => c.imageId ?? []))].slice(0, 80);
+	if (!wanted.length) return;
+	const found = await st.cms.find(anon, 'media', { where: { id: { in: wanted } }, limit: wanted.length }, { depth: 0 });
+	const images = new Map(found.docs.map((doc) => [String(doc.id), { url: text(doc.url), alt: text(doc.alt) ?? '' }]));
+	for (const chapter of episode.chapters) {
+		const image = chapter.imageId ? images.get(chapter.imageId) : null;
+		if (image?.url) chapter.image = { url: image.url, alt: image.alt };
+	}
+}
+
 export async function getEpisode(st: Stores, slug: string): Promise<EpisodeView | null> {
 	// Depth 2, so the photos of the people credited come with them.
 	const result = await st.cms.find(anon, 'episodes', { where: { slug: { equals: slug } }, limit: 1 }, { depth: 2 });
@@ -402,7 +417,7 @@ export async function getEpisode(st: Stores, slug: string): Promise<EpisodeView 
 	const show = await getShow(st);
 	const episode = toEpisode(doc, 'full', show);
 	if (episode.publishedAt && new Date(episode.publishedAt).getTime() > Date.now()) return null;
-	await ensureDuration(st, doc, episode);
+	await Promise.all([ensureDuration(st, doc, episode), addPictures(st, episode)]);
 	return episode;
 }
 
@@ -416,7 +431,7 @@ export async function previewEpisode(st: Stores, id: string): Promise<{ doc: Doc
 	if (!doc) return null;
 	const show = await getShow(st);
 	const episode = toEpisode(doc, 'full', show);
-	await ensureDuration(st, doc, episode);
+	await Promise.all([ensureDuration(st, doc, episode), addPictures(st, episode)]);
 	return { doc, episode };
 }
 
@@ -428,7 +443,8 @@ export function toPlayerEpisode(episode: EpisodeView, show: ShowView): PlayerEpi
 		showTitle: show.title,
 		audioUrl: episode.audio.path,
 		duration: episode.audio.duration,
-		coverUrl: episode.coverUrl ?? show.artworkUrl
+		coverUrl: episode.coverUrl ?? show.artworkUrl,
+		...(episode.chapters.some((c) => c.imageId) ? { pictured: true } : {})
 	};
 }
 

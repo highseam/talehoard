@@ -7,6 +7,7 @@
 	import { onMount } from 'svelte';
 	import { close, finished, nextRate, player, rememberPosition, restorePreferences, seekBy } from '../player.svelte';
 	import { listenMeter, type ListenMeter } from '../listen';
+	import { chapterAt, pictureAt } from '../chapters';
 	import { formatTime } from '../time';
 
 	let audio: HTMLAudioElement | undefined = $state();
@@ -33,6 +34,27 @@
 		if (audio) audio.playbackRate = player.rate;
 	});
 
+	// An episode with chapter pictures: fetch them once, wherever it was started from.
+	$effect(() => {
+		const episode = player.episode;
+		if (!episode?.pictured) return;
+		fetch(`/episodes/${episode.slug}/chapters.json`)
+			.then((response) => (response.ok ? response.json() : null))
+			.then((file: { chapters?: { startTime: number; img?: string }[] } | null) => {
+				if (player.episode?.slug !== episode.slug || !Array.isArray(file?.chapters)) return;
+				player.pictures = file.chapters.map((c) => ({ start: c.startTime, image: c.img }));
+			})
+			.catch(() => {
+				// No pictures this time: the cover stays.
+			});
+	});
+	const art = $derived(pictureAt(player.pictures, player.currentTime) ?? player.episode?.coverUrl ?? null);
+	// Have the next picture ready before its moment comes.
+	const upcoming = $derived(player.pictures[chapterAt(player.pictures, player.currentTime) + 1]?.image ?? null);
+	$effect(() => {
+		if (upcoming) new Image().src = upcoming;
+	});
+
 	// Lock-screen and headphone controls.
 	$effect(() => {
 		const episode = player.episode;
@@ -40,7 +62,7 @@
 		navigator.mediaSession.metadata = new MediaMetadata({
 			title: episode.title,
 			artist: episode.showTitle,
-			artwork: episode.coverUrl ? [{ src: episode.coverUrl }] : []
+			artwork: art ? [{ src: art }] : []
 		});
 		navigator.mediaSession.setActionHandler('seekbackward', () => seekBy(-15));
 		navigator.mediaSession.setActionHandler('seekforward', () => seekBy(30));
@@ -61,6 +83,8 @@
 	function tick() {
 		if (!audio) return;
 		player.currentTime = audio.currentTime;
+		// Only what has played counts as reached, not where a scrub passed through.
+		if (!audio.paused && !audio.seeking) player.reached = Math.max(player.reached, audio.currentTime);
 		if (Math.abs(audio.currentTime - lastSaved) >= 5) {
 			lastSaved = audio.currentTime;
 			rememberPosition();
@@ -120,8 +144,8 @@
 		></audio>
 
 		<div class="inner">
-			{#if player.episode.coverUrl}
-				<img class="cover" src={player.episode.coverUrl} alt="" width="48" height="48" />
+			{#if art}
+				<img class="cover" src={art} alt="" width="48" height="48" />
 			{/if}
 
 			<div class="meta">

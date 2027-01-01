@@ -6,6 +6,7 @@
  */
 
 const POSITIONS_KEY = 'talehoard:positions';
+const REACHED_KEY = 'talehoard:reached';
 const RATE_KEY = 'talehoard:rate';
 /** Most recently played episodes to keep a position for. */
 const MAX_POSITIONS = 40;
@@ -23,9 +24,9 @@ function storage(): StorageLike | null {
 	}
 }
 
-function readPositions(store: StorageLike | null): Array<[string, number]> {
+function readPositions(store: StorageLike | null, name = POSITIONS_KEY): Array<[string, number]> {
 	try {
-		const parsed = JSON.parse(store?.getItem(POSITIONS_KEY) ?? '[]');
+		const parsed = JSON.parse(store?.getItem(name) ?? '[]');
 		if (!Array.isArray(parsed)) return [];
 		return parsed.filter(
 			(entry): entry is [string, number] =>
@@ -45,6 +46,24 @@ export function savePosition(slug: string, seconds: number, store: StorageLike |
 	} catch {
 		// Storage full or blocked: nothing to do.
 	}
+}
+
+/**
+ * The furthest point of an episode that has been heard. Kept after it is
+ * finished, so pictures a listener has already seen stay seen.
+ */
+export function saveReached(slug: string, seconds: number, store: StorageLike | null = storage()): void {
+	if (!store || seconds <= reachedPosition(slug, store)) return;
+	const rest = readPositions(store, REACHED_KEY).filter(([key]) => key !== slug);
+	try {
+		store.setItem(REACHED_KEY, JSON.stringify([[slug, Math.floor(seconds)], ...rest].slice(0, MAX_POSITIONS)));
+	} catch {
+		// As above.
+	}
+}
+
+export function reachedPosition(slug: string, store: StorageLike | null = storage()): number {
+	return readPositions(store, REACHED_KEY).find(([key]) => key === slug)?.[1] ?? 0;
 }
 
 export function clearPosition(slug: string, store: StorageLike | null = storage()): void {

@@ -1,11 +1,14 @@
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { getEpisode, stores } from '$lib/talehoard/load';
+import { getEpisode, getShow, stores } from '$lib/talehoard/load';
+import { absolute } from '$lib/talehoard/url';
 
 /** GET /episodes/:slug/chapters.json — Podcasting 2.0 JSON chapters, linked from the feed. */
-export const GET: RequestHandler = async ({ locals, platform, params }) => {
-	const episode = await getEpisode(stores(locals, platform), params.slug);
+export const GET: RequestHandler = async ({ locals, platform, params, url }) => {
+	const st = stores(locals, platform);
+	const episode = await getEpisode(st, params.slug);
 	if (!episode || !episode.chapters.length) error(404, 'No chapters');
+	const origin = (await getShow(st)).siteAddress ?? url.origin;
 	return json(
 		{
 			version: '1.2.0',
@@ -13,7 +16,8 @@ export const GET: RequestHandler = async ({ locals, platform, params }) => {
 			chapters: episode.chapters.map((chapter) => ({
 				startTime: chapter.start,
 				title: chapter.title,
-				...(chapter.url ? { url: chapter.url } : {})
+				...(chapter.url ? { url: chapter.url } : {}),
+				...(chapter.image ? { img: absolute(origin, chapter.image.url) } : {})
 			}))
 		},
 		{

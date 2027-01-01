@@ -6,6 +6,7 @@
 	import RichTextRenderer from 'highseam/RichTextRenderer.svelte';
 	import Chapters from './Chapters.svelte';
 	import Embed from './Embed.svelte';
+	import Story from './Story.svelte';
 	import PlayButton from './PlayButton.svelte';
 	import Transcript from './Transcript.svelte';
 	import { platformLabel } from '../preset';
@@ -38,6 +39,8 @@
 	);
 	// Where the transcript goes is the show's choice. Tabs only make sense with
 	// both notes and a transcript to switch between.
+	// Chapters with pictures: the storybook takes the place of the small cover.
+	const pictured = $derived(Boolean(playable) && episode.chapters.some((chapter) => chapter.image));
 	const layout = $derived(show.transcriptLayout);
 	const hasNotes = $derived(Boolean(episode.notes));
 	const hasTranscript = $derived(episode.transcript.length > 0);
@@ -61,11 +64,11 @@
 </script>
 
 <article class="th-wrap episode">
-	<header class="head" class:with-art={Boolean(episode.coverUrl)}>
+	<header class="head" class:with-art={Boolean(episode.coverUrl) && !pictured}>
 		<p class="crumb"><a href="/">All episodes</a></p>
 		<!-- An episode's own picture sits beside its title. One that has none
 		     keeps the page as it was: the show's cover is on the home page. -->
-		{#if episode.coverUrl}
+		{#if episode.coverUrl && !pictured}
 			<img class="cover" src={episode.coverUrl} alt="" width="240" height="240" decoding="async" />
 		{/if}
 		<div class="words">
@@ -96,6 +99,10 @@
 		</div>
 		</div>
 	</header>
+
+	{#if pictured && playable}
+		<Story chapters={episode.chapters} segments={episode.transcript} episode={playable} cover={episode.coverUrl ?? show.artworkUrl} />
+	{/if}
 
 	{#if episode.embed}
 		<div class="embed"><Embed embed={episode.embed} /></div>

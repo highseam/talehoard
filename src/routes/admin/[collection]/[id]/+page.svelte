@@ -284,6 +284,19 @@
 		return () => observer.disconnect();
 	});
 
+	// Chapters typed as a list cannot hold pictures. One press makes rows of them.
+	const listedOnly = $derived(
+		data.collection.slug === 'episodes' &&
+			Boolean(String(data.doc.chaptersText ?? '').trim()) &&
+			!(Array.isArray(data.doc.chapters) && data.doc.chapters.length)
+	);
+	async function addPictures() {
+		if (!confirm('This turns the list of chapters into rows, each with room for a picture, and reloads the page. Save any other changes first. Continue?')) return;
+		const response = await fetch(`/admin/chapters/${data.doc.id}`, { method: 'POST' });
+		if (response.ok) location.reload();
+		else pushToast(((await response.json().catch(() => null)) as { message?: string } | null)?.message ?? 'That did not work. Try again.', 'error');
+	}
+
 	// An episode with audio and nothing in its transcript field: point at the page that writes one.
 	const needsTranscript = $derived(
 		data.collection.slug === 'episodes' &&
@@ -341,6 +354,11 @@
 			>
 				Draft from audio
 			</a>
+			{#if listedOnly}
+				<button type="button" onclick={addPictures} class="rounded-(--radius) border border-(--color-border) px-3 py-1.5 text-sm text-(--color-muted) hover:text-(--color-fg)">
+					Add chapter pictures
+				</button>
+			{/if}
 		{/if}
 		{#if data.previewUrl}
 			<button
