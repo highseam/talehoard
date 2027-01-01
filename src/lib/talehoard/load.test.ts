@@ -265,3 +265,11 @@ describe('chapter pictures', () => {
 		expect(toPlayerEpisode(toEpisode(doc, 'list'), show)).not.toHaveProperty('pictured');
 	});
 });
+
+describe('chapter rows', () => {
+	it('keep a picture with no title, and drop a row with neither', () => {
+		const rows = [{ start: '0:00', title: 'One' }, { start: '0:30', image: 'm1' }, { start: '0:40' }];
+		const { chapters } = toEpisode({ ...doc, chapters: rows } as unknown as Doc, 'full');
+		expect(chapters.map((c) => [c.start, c.title, c.imageId])).toEqual([[0, 'One', undefined], [30, '', 'm1']]);
+	});
+});

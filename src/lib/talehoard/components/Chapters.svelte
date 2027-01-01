@@ -1,16 +1,16 @@
 <script lang="ts">
 	import { isCurrent, play, player } from '../player.svelte';
+	import { chapterAt, named } from '../chapters';
 	import { formatTime } from '../time';
 	import type { ChapterView, PlayerEpisode } from '../types';
 
-	let { chapters, episode }: { chapters: ChapterView[]; episode: PlayerEpisode | null } = $props();
+	let { chapters: all, episode }: { chapters: ChapterView[]; episode: PlayerEpisode | null } = $props();
+	const chapters = $derived(named(all));
 
 	/** Index of the chapter being played, when this episode is the one in the player. */
 	const active = $derived.by(() => {
 		if (!episode || !isCurrent(episode.slug)) return -1;
-		let index = -1;
-		for (let i = 0; i < chapters.length; i++) if (chapters[i].start <= player.currentTime + 0.25) index = i;
-		return index;
+		return chapterAt(chapters, player.currentTime);
 	});
 </script>
 

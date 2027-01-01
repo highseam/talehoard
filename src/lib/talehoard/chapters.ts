@@ -24,6 +24,11 @@ export function chapterAt(chapters: { start: number }[], time: number): number {
 	return index;
 }
 
+/** The chapters proper, without the changes of picture between them. */
+export function named<T extends { title: string }>(chapters: T[]): T[] {
+	return chapters.filter((chapter) => chapter.title);
+}
+
 /** The picture to show at `time`. A chapter without one keeps the picture before it. */
 export function pictureAt<T>(chapters: { start: number; image?: T }[], time: number): T | null {
 	for (let i = chapterAt(chapters, time); i >= 0; i--) if (chapters[i].image) return chapters[i].image!;

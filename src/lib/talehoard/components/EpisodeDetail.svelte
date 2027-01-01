@@ -9,6 +9,7 @@
 	import Story from './Story.svelte';
 	import PlayButton from './PlayButton.svelte';
 	import Transcript from './Transcript.svelte';
+	import { named } from '../chapters';
 	import { platformLabel } from '../preset';
 	import { formatDate, formatTime } from '../time';
 	import type { EpisodeView, PlayerEpisode, ShowView } from '../types';
@@ -158,7 +159,7 @@
 		</div>
 
 		<aside class="side">
-			{#if episode.chapters.length}
+			{#if named(episode.chapters).length}
 				<section aria-labelledby="chapters-title">
 					<h2 class="th-label" id="chapters-title">Chapters</h2>
 					<Chapters chapters={episode.chapters} episode={playable} />

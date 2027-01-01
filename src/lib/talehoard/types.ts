@@ -16,6 +16,7 @@ export interface PersonView {
 
 export interface ChapterView {
 	start: number;
+	/** Empty for a change of picture part-way through a chapter: it is not a chapter of its own. */
 	title: string;
 	url: string | null;
 	/** Media document of the chapter's picture, when it has one. */
@@ -173,6 +174,15 @@ export interface PlayerEpisode {
 	audioUrl: string;
 	duration: number | null;
 	coverUrl: string | null;
-	/** Its chapters have pictures: the player fetches them when it starts. */
+	/** Its chapters have pictures. */
 	pictured?: boolean;
+	number?: number | null;
+}
+
+/** What the player fetches about an episode once it starts. */
+export interface PlayerDetails {
+	chapters: ChapterView[];
+	lines: TranscriptSegment[];
+	/** The episodes around this one in the order they came out, this one among them. */
+	nearby: PlayerEpisode[];
 }

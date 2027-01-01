@@ -116,9 +116,9 @@ function chapters(value: unknown, listed?: unknown): ChapterView[] {
 	const rows = (Array.isArray(value) ? value : [])
 		.map((row) => {
 			const imageId = typeof row?.image === 'string' ? text(row.image) : (asDoc(row?.image)?.id as string | undefined);
-			return { start: parseTime(row?.start), title: display(row?.title), url: text(row?.url), ...(imageId ? { imageId } : {}) };
+			return { start: parseTime(row?.start), title: display(row?.title) ?? '', url: text(row?.url), ...(imageId ? { imageId } : {}) };
 		})
-		.filter((c): c is ChapterView => c.start !== null && c.title !== null)
+		.filter((c): c is ChapterView => c.start !== null && Boolean(c.title || c.imageId))
 		.sort((a, b) => a.start - b.start);
 	if (rows.length) return rows;
 	return chaptersFromText(text(listed)).chapters.map((c) => ({ start: c.start, title: display(c.title) ?? c.title, url: c.url }));
@@ -384,6 +384,37 @@ export async function firstEpisode(st: Stores): Promise<EpisodeView | null> {
 	return episodes.find((e) => e.episodeType === 'full' && e.source === 'hosted') ?? episodes[0] ?? null;
 }
 
+/** Episodes each side of this one that the player can step to. */
+const NEARBY = 12;
+
+/**
+ * The episodes around one, oldest first, for the player's next, previous and
+ * list. Put in order from a single plain read, so ones released on the same
+ * day keep their season and number; only those near it are then read in full.
+ */
+export async function nearbyEpisodes(st: Stores, slug: string): Promise<PlayerEpisode[]> {
+	const [docs, show] = await Promise.all([findAll(st.cms, anon, 'episodes', { sort: 'publishedAt' }, { depth: 0, max: FEED_MAX }), getShow(st)]);
+	const order = docs
+		.filter((doc) => doc.source !== 'external' && (doc.audio || remoteUrl(doc.audioUrl)))
+		.map((doc) => ({
+			id: String(doc.id),
+			slug: text(doc.slug) ?? String(doc.id),
+			at: releaseInstant(text(doc.publishedAt), show.timeZone) ?? '',
+			season: numeric(doc.season) ?? 0,
+			number: numeric(doc.number) ?? Infinity
+		}))
+		.filter((e) => !e.at || new Date(e.at).getTime() <= Date.now())
+		.sort((a, b) => a.at.localeCompare(b.at) || a.season - b.season || (a.number === b.number ? 0 : a.number - b.number));
+	const here = order.findIndex((e) => e.slug === slug);
+	if (here === -1) return [];
+	const near = order.slice(Math.max(0, here - NEARBY), here + NEARBY + 1);
+	const found = new Map((await episodesById(st, near.map((e) => e.id))).map((episode) => [episode.id, episode]));
+	return near.flatMap((e) => {
+		const episode = found.get(e.id);
+		return (episode && toPlayerEpisode(episode, show)) ?? [];
+	});
+}
+
 /** Published documents as episodes, leaving out those whose release date is still to come. */
 async function out(st: Stores, docs: Doc[]): Promise<EpisodeView[]> {
 	const show = await getShow(st);
@@ -444,6 +475,7 @@ export function toPlayerEpisode(episode: EpisodeView, show: ShowView): PlayerEpi
 		audioUrl: episode.audio.path,
 		duration: episode.audio.duration,
 		coverUrl: episode.coverUrl ?? show.artworkUrl,
+		number: episode.number,
 		...(episode.chapters.some((c) => c.imageId) ? { pictured: true } : {})
 	};
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clearPosition, reachedPosition, resumePosition, saveReached, savePosition, savedRate, saveRate } from './playerStore';
+import { clearPosition, reachedPosition, saveKeepGoing, savedKeepGoing, resumePosition, saveReached, savePosition, savedRate, saveRate } from './playerStore';
 
 function memory(initial: Record<string, string> = {}) {
 	const data = new Map(Object.entries(initial));
@@ -80,5 +80,16 @@ describe('reached', () => {
 		clearPosition('one', store);
 		expect(reachedPosition('one', store)).toBe(300);
 		expect(reachedPosition('two', store)).toBe(0);
+	});
+});
+
+describe('going on to the next episode', () => {
+	it('is on until it is turned off, and remembers', () => {
+		const store = memory();
+		expect(savedKeepGoing(store)).toBe(true);
+		saveKeepGoing(false, store);
+		expect(savedKeepGoing(store)).toBe(false);
+		saveKeepGoing(true, store);
+		expect(savedKeepGoing(store)).toBe(true);
 	});
 });

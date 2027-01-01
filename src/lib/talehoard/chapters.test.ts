@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chaptersFromText, chapterAt, pictureAt } from './chapters';
+import { chaptersFromText, chapterAt, named, pictureAt } from './chapters';
 
 describe('chaptersFromText', () => {
 	it('reads one chapter per line, a time then a title', () => {
@@ -51,5 +51,11 @@ describe('pictures', () => {
 
 	it('keeps the last picture through a chapter without one, and shows none before the first', () => {
 		expect([10, 61, 130, 181].map((time) => pictureAt(list, time))).toEqual([null, 'shore', 'shore', 'hall']);
+	});
+});
+
+describe('a change of picture within a chapter', () => {
+	it('is not listed as a chapter', () => {
+		expect(named([{ title: 'One' }, { title: '' }, { title: 'Two' }]).map((c) => c.title)).toEqual(['One', 'Two']);
 	});
 });

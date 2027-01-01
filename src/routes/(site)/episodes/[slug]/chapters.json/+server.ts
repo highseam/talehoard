@@ -15,7 +15,8 @@ export const GET: RequestHandler = async ({ locals, platform, params, url }) => 
 			title: episode.title,
 			chapters: episode.chapters.map((chapter) => ({
 				startTime: chapter.start,
-				title: chapter.title,
+				// A change of picture within a chapter: apps leave it out of their list of chapters.
+				...(chapter.title ? { title: chapter.title } : { toc: false }),
 				...(chapter.url ? { url: chapter.url } : {}),
 				...(chapter.image ? { img: absolute(origin, chapter.image.url) } : {})
 			}))

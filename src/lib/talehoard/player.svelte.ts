@@ -4,8 +4,10 @@
  * in Player.svelte, mounted once in the site layout so playback carries on
  * across page navigation.
  */
-import { clearPosition, reachedPosition, resumePosition, savedRate, savePosition, saveRate, saveReached } from './playerStore';
-import type { PlayerEpisode } from './types';
+import { clearPosition, reachedPosition, resumePosition, savedKeepGoing, savedRate, saveKeepGoing, savePosition, saveRate, saveReached } from './playerStore';
+import type { PlayerDetails, PlayerEpisode } from './types';
+
+const NOTHING: PlayerDetails = { chapters: [], lines: [], nearby: [] };
 
 export const RATES = [1, 1.25, 1.5, 2, 0.75];
 
@@ -21,8 +23,10 @@ export const player = $state({
 	pendingSeek: null as number | null,
 	/** The furthest point heard of this episode, now or on an earlier visit. */
 	reached: 0,
-	/** Chapter pictures of the episode playing, for the lock screen and the bar. */
-	pictures: [] as { start: number; image?: string }[]
+	/** Chapters, transcript lines and neighbouring episodes. Arrives a moment after an episode starts. */
+	details: NOTHING,
+	/** Go on to the next episode when this one ends. */
+	keepGoing: true
 });
 
 export function isCurrent(slug: string): boolean {
@@ -39,7 +43,8 @@ export function play(episode: PlayerEpisode, at?: number): void {
 		rememberPosition();
 		const start = at ?? resumePosition(episode.slug, episode.duration) ?? 0;
 		player.episode = episode;
-		player.pictures = [];
+		// The list of episodes is kept until the new one arrives, so it does not blink out.
+		player.details = { ...NOTHING, nearby: player.details.nearby };
 		player.reached = reachedPosition(episode.slug);
 		player.currentTime = start;
 		player.duration = episode.duration ?? 0;
@@ -61,6 +66,18 @@ export function seekBy(seconds: number): void {
 	player.pendingSeek = Math.min(Math.max(0, player.currentTime + seconds), limit);
 }
 
+/** The episode released after this one (1) or before it (-1). */
+export function beside(step: 1 | -1): PlayerEpisode | null {
+	const { nearby } = player.details;
+	const here = nearby.findIndex((episode) => isCurrent(episode.slug));
+	return here === -1 ? null : (nearby[here + step] ?? null);
+}
+
+export function setKeepGoing(on: boolean): void {
+	player.keepGoing = on;
+	saveKeepGoing(on);
+}
+
 export function nextRate(): void {
 	player.rate = RATES[(RATES.indexOf(player.rate) + 1) % RATES.length];
 	saveRate(player.rate);
@@ -69,6 +86,7 @@ export function nextRate(): void {
 /** Bring back the listener's preferred speed. Called once, in the browser. */
 export function restorePreferences(): void {
 	player.rate = savedRate(RATES) ?? player.rate;
+	player.keepGoing = savedKeepGoing();
 }
 
 /** Remember where the current episode is up to. */
@@ -79,13 +97,15 @@ export function rememberPosition(): void {
 	}
 }
 
-/** The episode played to the end: next time it should start from the top. */
+/** The episode played to the end: next time it starts from the top. Then the next one, if that is wanted. */
 export function finished(): void {
 	if (player.episode) {
 		saveReached(player.episode.slug, player.reached);
 		clearPosition(player.episode.slug);
 	}
 	player.playing = false;
+	const next = player.keepGoing ? beside(1) : null;
+	if (next) play(next);
 }
 
 export function close(): void {

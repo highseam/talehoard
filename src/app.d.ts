@@ -8,6 +8,10 @@ declare global {
 			cms: CMS;
 			user: Doc | null;
 		}
+		interface PageState {
+			/** The full-screen player is open. */
+			nowPlaying?: boolean;
+		}
 		interface Platform {
 			env?: {
 				DB?: D1Database;

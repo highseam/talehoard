@@ -7,6 +7,7 @@
 
 const POSITIONS_KEY = 'talehoard:positions';
 const REACHED_KEY = 'talehoard:reached';
+const KEEP_GOING_KEY = 'talehoard:keep-going';
 const RATE_KEY = 'talehoard:rate';
 /** Most recently played episodes to keep a position for. */
 const MAX_POSITIONS = 40;
@@ -85,6 +86,23 @@ export function resumePosition(
 	if (saved === undefined || saved < MIN_RESUME) return null;
 	if (duration && saved > duration - END_MARGIN) return null;
 	return saved;
+}
+
+/** Whether to go on to the next episode when one ends. On until the listener says otherwise. */
+export function saveKeepGoing(on: boolean, store: StorageLike | null = storage()): void {
+	try {
+		store?.setItem(KEEP_GOING_KEY, on ? '1' : '0');
+	} catch {
+		// As above.
+	}
+}
+
+export function savedKeepGoing(store: StorageLike | null = storage()): boolean {
+	try {
+		return store?.getItem(KEEP_GOING_KEY) !== '0';
+	} catch {
+		return true;
+	}
 }
 
 export function saveRate(rate: number, store: StorageLike | null = storage()): void {

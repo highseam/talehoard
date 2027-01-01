@@ -343,11 +343,11 @@ function episodesCollection(media: string): CollectionConfig {
 				type: 'array',
 				admin: {
 					group: 'Chapters & transcript',
-					description: 'Give chapters a picture and the episode becomes a storybook: the picture changes as it plays. One without keeps the picture before it.'
+					description: 'Give chapters a picture and the episode becomes a storybook: the picture changes as it plays. One without keeps the picture before it. A row with a time and a picture but no title changes the picture part-way through a chapter.'
 				},
 				fields: [
 					{ name: 'start', type: 'text', required: true, validate: isTime, admin: { placeholder: '12:30' } },
-					{ name: 'title', type: 'text', required: true },
+					{ name: 'title', type: 'text', admin: { placeholder: 'Leave empty to change only the picture' } },
 					{ name: 'url', type: 'text', validate: isUrl, admin: { placeholder: 'Optional link' } },
 					{
 						name: 'image',

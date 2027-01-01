@@ -5,14 +5,16 @@
 	 * while the visitor moves between pages.
 	 */
 	import { onMount } from 'svelte';
+	import { page } from '$app/state';
 	import { close, finished, nextRate, player, rememberPosition, restorePreferences, seekBy } from '../player.svelte';
 	import { listenMeter, type ListenMeter } from '../listen';
 	import { chapterAt, pictureAt } from '../chapters';
-	import { formatTime } from '../time';
+	import { closeNowPlaying, openNowPlaying } from '../nowPlaying';
+	import type { PlayerDetails } from '../types';
+	import NowPlaying from './NowPlaying.svelte';
+	import Scrubber from './Scrubber.svelte';
 
 	let audio: HTMLAudioElement | undefined = $state();
-	let scrubbing = $state(false);
-	let scrubValue = $state(0);
 
 	// Follow the play/pause intent. A rejected play() (autoplay policy, a failed
 	// load) resets the intent so the button never claims to be playing when it is not.
@@ -34,26 +36,27 @@
 		if (audio) audio.playbackRate = player.rate;
 	});
 
-	// An episode with chapter pictures: fetch them once, wherever it was started from.
+	// Chapters, transcript and neighbouring episodes: fetched once per episode, wherever it was started from.
 	$effect(() => {
-		const episode = player.episode;
-		if (!episode?.pictured) return;
-		fetch(`/episodes/${episode.slug}/chapters.json`)
+		const slug = player.episode?.slug;
+		if (!slug) return;
+		fetch(`/episodes/${slug}/player.json`)
 			.then((response) => (response.ok ? response.json() : null))
-			.then((file: { chapters?: { startTime: number; img?: string }[] } | null) => {
-				if (player.episode?.slug !== episode.slug || !Array.isArray(file?.chapters)) return;
-				player.pictures = file.chapters.map((c) => ({ start: c.startTime, image: c.img }));
+			.then((details: PlayerDetails | null) => {
+				if (details && player.episode?.slug === slug) player.details = details;
 			})
 			.catch(() => {
-				// No pictures this time: the cover stays.
+				// The episode still plays. It has no pictures, and no next or previous.
 			});
 	});
-	const art = $derived(pictureAt(player.pictures, player.currentTime) ?? player.episode?.coverUrl ?? null);
+	const art = $derived(pictureAt(player.details.chapters, player.currentTime)?.url ?? player.episode?.coverUrl ?? null);
 	// Have the next picture ready before its moment comes.
-	const upcoming = $derived(player.pictures[chapterAt(player.pictures, player.currentTime) + 1]?.image ?? null);
+	const upcoming = $derived(player.details.chapters.slice(chapterAt(player.details.chapters, player.currentTime) + 1).find((c) => c.image)?.image?.url ?? null);
 	$effect(() => {
 		if (upcoming) new Image().src = upcoming;
 	});
+
+	const open = $derived(Boolean(page.state.nowPlaying && player.episode));
 
 	// Lock-screen and headphone controls.
 	$effect(() => {
@@ -100,7 +103,7 @@
 
 	/**
 	 * Keyboard: space or K to play and pause, J or left arrow back 15 seconds,
-	 * L or right arrow forward 30. Ignored while typing or when a control has
+	 * L or right arrow forward 30, F the full-screen player. Ignored while typing or when a control has
 	 * focus, so space still activates the focused button.
 	 */
 	function shortcuts(event: KeyboardEvent) {
@@ -111,12 +114,11 @@
 		if (key === ' ' || key === 'k') player.playing = !player.playing;
 		else if (key === 'j' || key === 'arrowleft') seekBy(-15);
 		else if (key === 'l' || key === 'arrowright') seekBy(30);
+		else if (key === 'f') open ? closeNowPlaying() : openNowPlaying();
 		else return;
 		event.preventDefault();
 	}
 
-	const shown = $derived(scrubbing ? scrubValue : player.currentTime);
-	const total = $derived(player.duration || player.episode?.duration || 0);
 </script>
 
 <svelte:window onkeydown={shortcuts} />
@@ -144,9 +146,10 @@
 		></audio>
 
 		<div class="inner">
-			{#if art}
-				<img class="cover" src={art} alt="" width="48" height="48" />
-			{/if}
+			<button type="button" class="expand" onclick={openNowPlaying} aria-label="Open the full-screen player" title="Full screen (F)">
+				{#if art}<img class="cover" src={art} alt="" width="48" height="48" />{/if}
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" /></svg>
+			</button>
 
 			<div class="meta">
 				<a class="title" href="/episodes/{player.episode.slug}">{player.episode.title}</a>
@@ -174,28 +177,7 @@
 				<button type="button" class="skip" onclick={() => seekBy(30)} aria-label="Forward 30 seconds">+30</button>
 			</div>
 
-			<div class="timeline">
-				<span class="time">{formatTime(shown)}</span>
-				<input
-					type="range"
-					min="0"
-					max={total || 1}
-					step="1"
-					value={shown}
-					style:--p="{total ? Math.min(100, (shown / total) * 100) : 0}%"
-					aria-label="Position"
-					aria-valuetext="{formatTime(shown)} of {formatTime(total)}"
-					oninput={(event) => {
-						scrubbing = true;
-						scrubValue = Number(event.currentTarget.value);
-					}}
-					onchange={(event) => {
-						player.pendingSeek = Number(event.currentTarget.value);
-						scrubbing = false;
-					}}
-				/>
-				<span class="time">{formatTime(total)}</span>
-			</div>
+			<div class="timeline"><Scrubber /></div>
 
 			<button type="button" class="rate" onclick={nextRate} aria-label="Playback speed, {player.rate} times">
 				{player.rate}×
@@ -205,6 +187,7 @@
 			</button>
 		</div>
 	</section>
+	{#if open}<NowPlaying />{/if}
 {/if}
 
 <style>
@@ -237,6 +220,28 @@
 		border-radius: var(--th-radius-art);
 		display: block;
 		object-fit: cover;
+	}
+	.expand {
+		position: relative;
+		min-width: 44px;
+		min-height: 44px;
+	}
+	.expand svg {
+		position: absolute;
+		right: -4px;
+		bottom: -4px;
+		width: 20px;
+		height: 20px;
+		padding: 3px;
+		border-radius: 3px;
+		background: var(--th-player-bg);
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2.4;
+	}
+	.expand:hover svg {
+		background: var(--th-player-ink);
+		color: var(--th-player-bg);
 	}
 	.meta {
 		min-width: 0;
@@ -330,57 +335,7 @@
 		}
 	}
 	.timeline {
-		display: flex;
-		align-items: center;
-		gap: 10px;
 		min-width: 0;
-	}
-	.time {
-		font-size: 0.78rem;
-		font-variant-numeric: tabular-nums;
-		color: var(--th-player-muted);
-		min-width: 3.2em;
-		text-align: center;
-	}
-	input[type='range'] {
-		flex: 1;
-		min-width: 0;
-		height: 20px;
-		margin: 0;
-		appearance: none;
-		-webkit-appearance: none;
-		background: transparent;
-		cursor: pointer;
-		--track: linear-gradient(
-			to right,
-			var(--th-player-accent) var(--p, 0%),
-			color-mix(in srgb, var(--th-player-ink) 28%, transparent) var(--p, 0%)
-		);
-	}
-	input[type='range']::-webkit-slider-runnable-track {
-		height: 4px;
-		border-radius: 2px;
-		background: var(--track);
-	}
-	input[type='range']::-moz-range-track {
-		height: 4px;
-		border-radius: 2px;
-		background: var(--track);
-	}
-	input[type='range']::-webkit-slider-thumb {
-		-webkit-appearance: none;
-		width: 12px;
-		height: 12px;
-		margin-top: -4px;
-		border-radius: 50%;
-		background: var(--th-player-ink);
-	}
-	input[type='range']::-moz-range-thumb {
-		width: 12px;
-		height: 12px;
-		border: 0;
-		border-radius: 50%;
-		background: var(--th-player-ink);
 	}
 	.close {
 		width: 36px;
@@ -409,8 +364,10 @@
 			gap: 8px 12px;
 			padding: 10px 14px;
 		}
-		.cover {
+		.expand {
 			grid-area: cover;
+		}
+		.cover {
 			width: 40px;
 			height: 40px;
 		}
