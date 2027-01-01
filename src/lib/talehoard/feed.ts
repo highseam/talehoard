@@ -55,9 +55,10 @@ function tag(name: string, value: string | number | null | undefined, indent = '
 
 function personTags(episode: EpisodeView): string {
 	const out: string[] = [];
-	for (const person of episode.hosts)
+	// A character was not really there, and apps list these as real people.
+	for (const person of episode.hosts.filter((person) => !person.fictional))
 		out.push(`\t\t\t<podcast:person role="host">${escapeXml(person.name)}</podcast:person>\n`);
-	for (const person of episode.guests)
+	for (const person of episode.guests.filter((person) => !person.fictional))
 		out.push(`\t\t\t<podcast:person role="guest">${escapeXml(person.name)}</podcast:person>\n`);
 	return out.join('');
 }

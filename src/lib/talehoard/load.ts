@@ -12,6 +12,7 @@ import { parseHex, schemeName, themeName } from './themes';
 import { parseTime, releaseInstant, validZone } from './time';
 import { parseTranscript } from './transcript';
 import { chaptersFromText } from './chapters';
+import { audioType } from './upload';
 import { smartQuotes } from './typeset';
 import { siteOrigin } from './url';
 import type {
@@ -100,7 +101,8 @@ function person(value: unknown): PersonView | null {
 		photoUrl: uploadUrl(doc.photo),
 		links: (Array.isArray(doc.links) ? doc.links : [])
 			.map((row) => ({ label: display((row as Doc)?.label) ?? '', url: remoteUrl((row as Doc)?.url) ?? '' }))
-			.filter((link) => link.label && link.url)
+			.filter((link) => link.label && link.url),
+		...(doc.fictional === true ? { fictional: true } : {})
 	};
 }
 
@@ -152,7 +154,8 @@ function audio(episode: Doc): AudioView | null {
 			path: `/audio/${key}`,
 			remote: false,
 			bytes: Number(doc.filesize) || 0,
-			mimeType: text(doc.mimeType) ?? 'audio/mpeg',
+			// Files uploaded before 2 Jan 2027 were recorded with no useful type: their name gives it.
+			mimeType: audioType(key, text(doc.mimeType)) ?? text(doc.mimeType) ?? 'audio/mpeg',
 			duration: typeof doc.duration === 'number' && doc.duration > 0 ? doc.duration : duration
 		};
 	}

@@ -178,7 +178,7 @@ function peopleCollection(media: string): CollectionConfig {
 		admin: {
 			useAsTitle: 'name',
 			defaultColumns: ['photo', 'name', 'role'],
-			description: 'Hosts and guests. Each gets a page on the site listing the episodes they are on, and a credit in the feed.'
+			description: 'Hosts, guests, or the characters in a story. Each gets a page on the site listing the episodes they are on. Real people are credited in the feed too.'
 		},
 		access: { read: () => true, create: isLoggedIn, update: isLoggedIn, delete: isLoggedIn },
 		hooks: {
@@ -207,6 +207,16 @@ function peopleCollection(media: string): CollectionConfig {
 					{ name: 'url', label: 'Address', type: 'text', required: true, validate: isUrl, admin: { placeholder: 'https://' } }
 				],
 				admin: { description: 'Shown on their page.' }
+			},
+			{
+				name: 'fictional',
+				label: 'A character, not a real person',
+				type: 'checkbox',
+				defaultValue: false,
+				admin: {
+					position: 'sidebar',
+					description: 'For audio drama. They keep their page and their place on episodes, and podcast apps are not told they were a real guest.'
+				}
 			},
 			{
 				name: 'photo',

@@ -193,6 +193,13 @@ describe('buildFeed', () => {
 		expect(xml).toContain('<podcast:person role="host">Maya</podcast:person>');
 	});
 
+	it('does not tell podcast apps that a character was a guest', () => {
+		const who = (name: string, fictional?: boolean) => ({ id: name, name, slug: null, role: null, bio: null, photoUrl: null, links: [], ...(fictional ? { fictional } : {}) });
+		const xml = buildFeed({ ...base, episodes: [{ ...episode(), guests: [who('Brutus', true), who('Sam')] }] });
+		expect(xml).not.toContain('Brutus');
+		expect(xml).toContain('<podcast:person role="guest">Sam</podcast:person>');
+	});
+
 	it('applies tracking prefixes to the enclosure only', () => {
 		const xml = buildFeed({
 			...base,

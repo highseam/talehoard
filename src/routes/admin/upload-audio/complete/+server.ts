@@ -1,6 +1,7 @@
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { requireEditor } from '$lib/talehoard/editor';
+import { audioType } from '$lib/talehoard/upload';
 import { openUpload, recordUpload, uploadBucket, uploadGone } from '$lib/talehoard/uploadServer';
 
 /**
@@ -25,7 +26,8 @@ export const POST: RequestHandler = async (event) => {
 	try {
 		const object = await upload.complete(parts);
 		size = object.size;
-		type = object.httpMetadata?.contentType ?? 'application/octet-stream';
+		// R2 does not always say the type of a file it has just joined, so its name decides.
+		type = audioType(upload.key, object.httpMetadata?.contentType) ?? 'application/octet-stream';
 	} catch (err) {
 		uploadGone(err);
 	}

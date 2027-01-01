@@ -30,8 +30,8 @@
 	} = $props();
 
 	const people = $derived([
-		...episode.hosts.map((person) => ({ person, label: person.role ?? 'Host' })),
-		...episode.guests.map((person) => ({ person, label: person.role ?? 'Guest' }))
+		...episode.hosts.map((person) => ({ person, label: person.role ?? (person.fictional ? null : 'Host') })),
+		...episode.guests.map((person) => ({ person, label: person.role ?? (person.fictional ? null : 'Guest') }))
 	]);
 	const date = $derived(formatDate(episode.publishedAt, show.language, 'long', show.timeZone));
 
@@ -181,7 +181,7 @@
 									{:else}
 										<strong>{person.name}</strong>
 									{/if}
-									<span class="th-muted role">{label}</span>
+									{#if label}<span class="th-muted role">{label}</span>{/if}
 								</span>
 							</li>
 						{/each}

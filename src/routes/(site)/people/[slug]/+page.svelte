@@ -15,12 +15,14 @@
 	const jsonLd = $derived(
 		JSON.stringify({
 			'@context': 'https://schema.org',
+			// schema.org's Person covers fictional people; the work says which story they belong to.
 			'@type': 'Person',
+			...(person.fictional ? { subjectOf: { '@type': 'PodcastSeries', name: show.title, url: data.origin } } : {}),
 			name: person.name,
 			url,
 			...(person.bio ? { description: person.bio } : {}),
 			...(person.photoUrl ? { image: absolute(data.origin, person.photoUrl) } : {}),
-			...(person.links.length ? { sameAs: person.links.map((link) => link.url) } : {})
+			...(person.links.length && !person.fictional ? { sameAs: person.links.map((link) => link.url) } : {})
 		}).replace(/</g, '\\u003c')
 	);
 </script>
@@ -48,7 +50,7 @@
 			{#if person.links.length}
 				<p class="links">
 					{#each person.links as link (link.url)}
-						<a href={link.url} rel="noopener me">{link.label}</a>
+						<a href={link.url} rel={person.fictional ? 'noopener' : 'noopener me'}>{link.label}</a>
 					{/each}
 				</p>
 			{/if}

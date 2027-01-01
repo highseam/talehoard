@@ -273,3 +273,13 @@ describe('chapter rows', () => {
 		expect(chapters.map((c) => [c.start, c.title, c.imageId])).toEqual([[0, 'One', undefined], [30, '', 'm1']]);
 	});
 });
+
+describe('audio type', () => {
+	it('comes from the file name when the upload was recorded without one', () => {
+		const audio = (filename: string, mimeType: string) => ({ id: 'a1', filename, url: `/media/k/${filename}`, mimeType, filesize: 10 });
+		const type = (filename: string, mimeType: string) => toEpisode({ ...doc, audio: audio(filename, mimeType) } as unknown as Doc, 'list').audio?.mimeType;
+		expect(type('one.mp3', 'application/octet-stream')).toBe('audio/mpeg');
+		expect(type('one.m4a', 'application/octet-stream')).toBe('audio/mp4');
+		expect(type('one.mp3', 'audio/mpeg')).toBe('audio/mpeg');
+	});
+});

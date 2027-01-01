@@ -12,6 +12,8 @@ export interface PersonView {
 	bio: string | null;
 	photoUrl: string | null;
 	links: { label: string; url: string }[];
+	/** A character in the story, not somebody who was really there. */
+	fictional?: boolean;
 }
 
 export interface ChapterView {
