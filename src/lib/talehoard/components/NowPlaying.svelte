@@ -210,6 +210,8 @@
 		inset: 0;
 		z-index: 60;
 		display: grid;
+		/* Not `auto`: a long title would make the whole player wider than the phone. */
+		grid-template-columns: minmax(0, 1fr);
 		grid-template-rows: auto minmax(0, 1fr) auto;
 		gap: 16px;
 		padding: calc(14px + env(safe-area-inset-top, 0px)) calc(24px + env(safe-area-inset-right, 0px)) calc(18px + env(safe-area-inset-bottom, 0px)) calc(24px + env(safe-area-inset-left, 0px));
