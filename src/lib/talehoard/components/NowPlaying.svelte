@@ -6,6 +6,7 @@
 	 * whole screen too. The audio lives in the bar underneath and is untouched.
 	 */
 	import { fade, fly } from 'svelte/transition';
+	import { captions, roomFor } from '../captions';
 	import { chapterAt, named, pictureAt } from '../chapters';
 	import { closeNowPlaying } from '../nowPlaying';
 	import { beside, isCurrent, nextRate, play, player, seekBy, setKeepGoing } from '../player.svelte';
@@ -13,13 +14,23 @@
 	import type { PlayerEpisode } from '../types';
 	import Scrubber from './Scrubber.svelte';
 
+	/** As the style below: where the scene's name moves up to the top, to leave room for the words. */
+	const SMALL = '(max-width: 760px), (orientation: portrait), (max-height: 480px)';
 	const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 	const details = $derived(player.details);
 	const episode = $derived(player.episode);
 	const scenes = $derived(named(details.chapters));
 	const scene = $derived(chapterAt(scenes, player.currentTime));
 	const picture = $derived(pictureAt(details.chapters, player.currentTime) ?? (episode?.coverUrl ? { url: episode.coverUrl, alt: '' } : null));
-	const line = $derived(details.lines[chapterAt(details.lines as { start: number }[], player.currentTime)] ?? null);
+	// Long lines are cut to what fits in the space there is, and turn with the voice.
+	let wide = $state(0);
+	let paragraph: HTMLElement | undefined = $state();
+	const limit = $derived.by(() => {
+		if (!wide || !paragraph) return 100;
+		return roomFor(wide, parseFloat(getComputedStyle(paragraph).fontSize), matchMedia(SMALL).matches ? 3 : 5);
+	});
+	const pages = $derived(captions(details.lines, limit));
+	const line = $derived(pages[chapterAt(pages, player.currentTime)] ?? null);
 	const reached = $derived(Math.max(player.reached, player.currentTime));
 	const next = $derived(beside(1));
 	const previous = $derived(beside(-1));
@@ -101,7 +112,8 @@
 			</button>
 			<p class="what">
 				<a href="/episodes/{episode.slug}">{episode.title}</a>
-				<span>{episode.showTitle}</span>
+				<span class="show">{episode.showTitle}</span>
+				<span class="scene">{scene >= 0 ? scenes[scene].title : episode.showTitle}</span>
 			</p>
 			{#if canFill}
 				<button type="button" class="icon wide" onclick={fill} aria-pressed={whole} aria-label={whole ? 'Leave whole screen' : 'Use the whole screen'} title={whole ? 'Leave whole screen' : 'Use the whole screen'}>
@@ -124,7 +136,7 @@
 
 			<div class="words">
 				<h2 class="th-display">{scene >= 0 ? scenes[scene].title : episode.title}</h2>
-				{#if line}<p>{#if line.speaker}<strong>{line.speaker}</strong>{/if} {line.text}</p>{/if}
+				<p bind:this={paragraph} bind:clientWidth={wide}>{#if line}{#if line.speaker}<strong>{line.speaker}</strong>{/if} {line.text}{/if}</p>
 			</div>
 
 			{#if list}
@@ -230,6 +242,9 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
+	.what .scene {
+		display: none;
+	}
 	.what a {
 		font-weight: 700;
 		text-decoration: none;
@@ -308,6 +323,10 @@
 		max-width: 34rem;
 		max-height: 100%;
 		overflow: auto;
+	}
+	/* A full page of text, kept clear, so the title above does not move as pages turn. */
+	.words p {
+		min-height: calc(5 * 1.45em);
 	}
 	h2 {
 		font-size: var(--th-size-feature);
@@ -473,25 +492,36 @@
 		.stage.list {
 			display: flex;
 			flex-direction: column;
-			gap: 18px;
+			gap: 12px;
 		}
+		/* The words get the room they need, and the picture is as large as what is left. */
 		.picture,
 		.list .picture {
-			flex-shrink: 0;
-			width: min(100%, 50vh);
+			flex: 1;
+			min-height: 0;
+			width: 100%;
 			height: auto;
 			max-width: none;
-			margin: 0 auto;
+			aspect-ratio: auto;
+			container-type: size;
+		}
+		.picture img {
+			inset: 0;
+			margin: auto;
+			width: min(100cqw, 100cqh);
+			height: min(100cqw, 100cqh);
 		}
 		.words {
-			flex: 1;
+			flex: none;
 			align-self: stretch;
 			max-width: none;
-			min-height: 0;
+			max-height: 45%;
 		}
 		.words p {
-			margin-top: 10px;
-			font-size: 1.25rem;
+			margin: 0;
+			min-height: calc(3 * 1.4em);
+			font-size: 1.2rem;
+			line-height: 1.4;
 		}
 		.list .picture,
 		.list .words {
@@ -525,8 +555,19 @@
 			gap: 24px;
 		}
 		.words p {
-			margin-top: 8px;
+			margin: 0;
+			min-height: 0;
 			font-size: 1.1rem;
+		}
+	}
+	/* Either of those: the scene's name sits under the episode's, in place of the show's. */
+	@media (max-width: 760px), (orientation: portrait), (max-height: 480px) {
+		.words h2,
+		.what .show {
+			display: none;
+		}
+		.what .scene {
+			display: block;
 		}
 	}
 </style>

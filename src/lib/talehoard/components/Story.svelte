@@ -7,6 +7,7 @@
 	 */
 	import { onMount } from 'svelte';
 	import { fade } from 'svelte/transition';
+	import { captions, roomFor } from '../captions';
 	import { chapterAt, named, pictureAt } from '../chapters';
 	import { openNowPlaying } from '../nowPlaying';
 	import { isCurrent, play, player } from '../player.svelte';
@@ -40,12 +41,11 @@
 	const pictures = $derived(chapters.filter((chapter) => chapter.image));
 	const shown = $derived(started ? chapterAt(pictures, time) : -1);
 	const picture = $derived((started ? pictureAt(chapters, time) : null) ?? (cover ? { url: cover, alt: '' } : null));
-	const line = $derived.by(() => {
-		if (!started) return null;
-		let found: TranscriptSegment | null = null;
-		for (const segment of segments) if (segment.start !== null && segment.start <= time + 0.25) found = segment;
-		return found;
-	});
+	let wide = $state(0);
+	let words: HTMLElement | undefined = $state();
+	const limit = $derived(wide && words ? roomFor(Math.min(wide, 480), parseFloat(getComputedStyle(words).fontSize) * 1.15, 4) : 120);
+	const pages = $derived(captions(segments, limit));
+	const line = $derived(started ? (pages[chapterAt(pages, time)] ?? null) : null);
 
 	/** The same pictures, filling the screen. Starts the episode if something else, or nothing, is playing. */
 	function fill() {
@@ -64,7 +64,7 @@
 	</div>
 
 	<div class="page">
-		<div class="words">
+		<div class="words" bind:this={words} bind:clientWidth={wide}>
 			{#if index >= 0}
 				<h2 class="th-display">{scenes[index].title}</h2>
 				{#if line}
@@ -181,10 +181,10 @@
 			gap: 18px;
 			margin-top: 32px;
 		}
-		/* Room for a long line, so the page below does not jump as they change. */
+		/* Room for a full page of text, so the page below does not jump as they turn. */
 		.words {
 			flex: none;
-			min-height: 13.5em;
+			min-height: 11em;
 		}
 		.line {
 			margin-top: 10px;
