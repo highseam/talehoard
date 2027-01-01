@@ -259,6 +259,23 @@ describe('chapter pictures', () => {
 		expect(episode?.chapters.map((c) => c.image?.url)).toEqual(['/media/one.jpg', undefined, undefined]);
 	});
 
+	it('fetches every one of a long list, never more at once than D1 takes', async () => {
+		const chapters = Array.from({ length: 200 }, (_, i) => ({ start: String(i), title: '', image: `m${i}` }));
+		const sizes: number[] = [];
+		const cms = {
+			findGlobal: async () => ({ title: 'Show', hosts: [] }),
+			find: async (_: unknown, slug: string, args: { where: { id: { in: string[] } } }) => {
+				if (slug === 'episodes') return { docs: [{ ...pictured, chapters }] };
+				const ids = args.where.id.in;
+				sizes.push(ids.length);
+				return { docs: ids.map((id) => ({ id, url: `/media/${id}.jpg`, alt: '' })) };
+			}
+		} as unknown as CMS;
+		const episode = await getEpisode({ cms }, 'the-crowd');
+		expect(episode?.chapters.map((c) => c.image?.url)).toEqual(chapters.map((c) => `/media/${c.image}.jpg`));
+		expect(Math.max(...sizes)).toBeLessThan(100);
+	});
+
 	it('tells the player there are some, from a list too', () => {
 		const show = { title: 'Show', artworkUrl: null } as never;
 		expect(toPlayerEpisode(toEpisode(pictured, 'list'), show)?.pictured).toBe(true);

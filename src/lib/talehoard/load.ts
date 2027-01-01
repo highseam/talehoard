@@ -431,12 +431,16 @@ async function out(st: Stores, docs: Doc[]): Promise<EpisodeView[]> {
 	return episodes;
 }
 
-/** Chapter pictures, all in one query: a reference inside a row is not filled in by the CMS. */
+/** D1 takes 100 values in one query; a few are spent on the query's own conditions. */
+const IDS_MAX = 80;
+
+/** Chapter pictures, in as few queries as D1 allows: a reference inside a row is not filled in by the CMS. */
 async function addPictures(st: Stores, episode: EpisodeView): Promise<void> {
-	const wanted = [...new Set(episode.chapters.flatMap((c) => c.imageId ?? []))].slice(0, 80);
+	const wanted = [...new Set(episode.chapters.flatMap((c) => c.imageId ?? []))];
 	if (!wanted.length) return;
-	const found = await st.cms.find(anon, 'media', { where: { id: { in: wanted } }, limit: wanted.length }, { depth: 0 });
-	const images = new Map(found.docs.map((doc) => [String(doc.id), { url: text(doc.url), alt: text(doc.alt) ?? '' }]));
+	const batches = Array.from({ length: Math.ceil(wanted.length / IDS_MAX) }, (_, i) => wanted.slice(i * IDS_MAX, (i + 1) * IDS_MAX));
+	const found = await Promise.all(batches.map((ids) => st.cms.find(anon, 'media', { where: { id: { in: ids } }, limit: ids.length }, { depth: 0 })));
+	const images = new Map(found.flatMap((r) => r.docs).map((doc) => [String(doc.id), { url: text(doc.url), alt: text(doc.alt) ?? '' }]));
 	for (const chapter of episode.chapters) {
 		const image = chapter.imageId ? images.get(chapter.imageId) : null;
 		if (image?.url) chapter.image = { url: image.url, alt: image.alt };
