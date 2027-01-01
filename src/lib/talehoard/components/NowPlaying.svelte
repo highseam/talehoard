@@ -38,6 +38,13 @@
 		else play(chosen);
 	}
 
+	// A list opens at the place the listener is, not at its top.
+	let lists: HTMLElement | undefined = $state();
+	$effect(() => {
+		void showing;
+		lists?.querySelector('.now')?.scrollIntoView({ block: 'center' });
+	});
+
 	// While this is open the page behind it is out of reach, and comes back as it was.
 	let root: HTMLElement | undefined = $state();
 	$effect(() => {
@@ -121,7 +128,7 @@
 			</div>
 
 			{#if list}
-				<div class="lists">
+				<div class="lists" bind:this={lists}>
 					<div class="tabs" role="tablist" aria-label="Lists">
 						{#if scenes.length}
 							<button type="button" role="tab" aria-selected={showing === 'scenes'} onclick={() => (tab = 'scenes')}>{details.chapters.some((c) => c.image) ? 'Scenes' : 'Chapters'}</button>
