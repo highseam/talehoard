@@ -103,14 +103,16 @@
 
 	/**
 	 * Keyboard: space or K to play and pause, J or left arrow back 15 seconds,
-	 * L or right arrow forward 30, F the full-screen player. Ignored while typing or when a control has
-	 * focus, so space still activates the focused button.
+	 * L or right arrow forward 30, F the full-screen player. Ignored while
+	 * typing. Space and the arrows are left to a focused button, link or slider,
+	 * which have their own use for them.
 	 */
 	function shortcuts(event: KeyboardEvent) {
 		if (!player.episode || event.metaKey || event.ctrlKey || event.altKey) return;
 		const target = event.target as HTMLElement | null;
-		if (target?.closest('input, textarea, select, button, a, summary, [contenteditable]')) return;
+		if (target?.closest('input:not([type=range], [type=checkbox]), textarea, select, [contenteditable]')) return;
 		const key = event.key.toLowerCase();
+		if ((key === ' ' || key.startsWith('arrow')) && target?.closest('input, button, a, summary')) return;
 		if (key === ' ' || key === 'k') player.playing = !player.playing;
 		else if (key === 'j' || key === 'arrowleft') seekBy(-15);
 		else if (key === 'l' || key === 'arrowright') seekBy(30);
