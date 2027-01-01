@@ -1,4 +1,5 @@
 /** View models: what the feed and the pages work with, independent of the CMS documents. */
+import type { RichTextNode } from 'highseam/core/richtext.js';
 import type { SupportLink } from './support';
 import type { SchemeName, ThemeName } from './themes';
 import type { TranscriptSegment } from './transcript';
@@ -122,6 +123,42 @@ export interface ShowView {
 	scheme: SchemeName;
 	/** The show's own accent as #rrggbb, or null to use the theme's. */
 	accent: string | null;
+}
+
+export interface ImageView {
+	url: string;
+	alt: string;
+	caption: string | null;
+	credit: string | null;
+	/** CSS object-position: the part to keep when the picture is cropped. */
+	position: string;
+}
+
+export interface PageView {
+	id: string;
+	slug: string;
+	title: string;
+	intro: string | null;
+	image: ImageView | null;
+	/** Rich text nodes, with Talehoard's blocks among them. See `sections` in pages.ts. */
+	body: RichTextNode[];
+	seoTitle: string | null;
+	seoDescription: string | null;
+}
+
+export interface PlacedEpisode {
+	episode: EpisodeView;
+	playable: PlayerEpisode | null;
+}
+
+/** What the pictures and blocks on a page point at, by id. */
+export interface PageRefs {
+	images: Record<string, ImageView>;
+	people: Record<string, PersonView>;
+	episodes: Record<string, PlacedEpisode>;
+	latest: PlacedEpisode | null;
+	first: PlacedEpisode | null;
+	everyone: PersonView[];
 }
 
 /** The subset the player needs; small enough to hand between pages. */

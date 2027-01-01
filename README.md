@@ -8,7 +8,7 @@ The button sets the site up in your own Cloudflare account and copies this repo 
 
 Built on [highseam](https://highseam.com), which supplies the admin, the database layer and the media library. Talehoard adds everything that is specific to podcasting.
 
-**Status: first working slice (0.0.1).** It runs locally in both `vite dev` and the Workers runtime. It has been deployed for real with the one-click button (first on 4 Dec 2026), taken by hand from an empty site to a published episode, and used to import a 53-episode show from another host. It is not packaged for npm yet. See "Not built yet" below.
+**Status: first working slice (0.0.1).** It runs locally in both `vite dev` and the Workers runtime. It has been deployed for real with the one-click button (first on 4 Dec 2026), taken by hand from an empty site to a published episode, and used to import a 53-episode show from another host. It is a starter kit, not an npm package: you copy the repo and it is yours to change. See "Not built yet" below.
 
 ## What works today
 
@@ -22,6 +22,7 @@ Built on [highseam](https://highseam.com), which supplies the admin, the databas
 - **RSS feed** at `/feed.xml`, with the iTunes tags directories require and the Podcasting 2.0 tags for transcripts, chapters, people, funding, the show's permanent ID and the feed lock. It lists every published episode, however many there are.
 - **An archive.** The home page shows the newest fifty episodes; older ones are on numbered pages behind it.
 - **People.** Hosts and guests have a photo, a bio and links. The show's hosts are introduced on the home page, and each person has a page (`/people/<slug>`) listing the episodes they are on.
+- **Pages, if you want them.** About, the cast, how to get in touch: written in the admin like a document, with pictures, videos, episode players, people and buttons placed between paragraphs. They join the menu by themselves. A show with none looks exactly as it did. See [Pages](#pages).
 - **Transcripts where you want them.** One show setting, "Where transcripts go": under the show notes (the opening lines, then the rest on request), in a tab beside the notes, or on a page of their own (`/episodes/<slug>/transcript`) for long episodes. Every line links to its moment in the audio in all three.
 - **Listen in the admin.** An audio file's page, and any episode with audio, has a player with skip and speed, and what the file is: length, size, format, average bitrate, sample rate, channels, and whether it carries an ID3 tag. Listening there is not counted as a download. On an episode it plays the draft's audio: swap the file on a published episode and the panel plays the new one, marked "New audio, not published", and names the file listeners are still getting until the change is published.
 - **Audio streaming** at `/audio/<key>`, straight from R2 with HTTP range support, so apps can seek and resume. No public bucket or custom domain needed.
@@ -132,6 +133,7 @@ src/lib/talehoard/      the framework: everything podcast-specific
   statsStore.ts         the counts in D1
   statsTrack.ts         ties the audio route to the two above
   listen.ts             the player's "a minute was heard" report
+  pages.ts              pages: their blocks, the menu, the ready-made starts (tested)
   transcript.ts         transcript parser and WebVTT writer
   load.ts               CMS documents → view models
   player.svelte.ts      player state
@@ -350,6 +352,22 @@ The time zone is a show setting. Nobody has to find it: the first time someone o
 
 Imported episodes keep the exact moment their old feed gave, so their dates in podcast apps do not move.
 
+## Pages
+
+Everything here is optional. To add a page, open **Pages** in the admin and press Create new. A title is all it needs; the address, the menu entry and the search text follow from it. Two starts come filled in from what the show already says about itself: **About the show** and **The people on it**.
+
+Type `/` on an empty line to place something between paragraphs. Besides pictures, galleries and video or Spotify links, there are three blocks of Talehoard's own:
+
+| Block | What it shows |
+| --- | --- |
+| Play an episode | One you choose, or always the latest, or always the first (for new listeners) |
+| People | The ones you choose, in that order, or the show's hosts, or everyone under People |
+| Button | A link to anywhere: a web address, `mailto:`, or a page here such as `/about` |
+
+A page lives at the top of the site (`/about`). It is private until published, can be scheduled, and has the same live preview as an episode. Untick "Show in the menu" for a page you only link to. Addresses the site uses itself, such as `/admin` and `/episodes`, are refused with a reason.
+
+To add a block of your own, describe it in `PAGE_BLOCKS` in `preset.ts`, read it in `sections` in `pages.ts` and draw it in `components/PageBody.svelte`.
+
 ## Hosts
 
 Set the show's regular hosts once, in Show settings. An episode that names no hosts of its own has those: on its page, in the feed, and on each host's page. Fill in an episode's Hosts only when that episode's are different.
@@ -369,11 +387,10 @@ The list is used when no chapters have been added one by one. Either way they ap
 ## Not built yet
 
 - **Large files from inside an episode.** The file picker on the episode form still uses the ordinary upload, which tops out around 95 MB. Bigger files go up under Audio first and are then chosen in the episode.
-- **Packaging.** This repo is the framework and its demo in one. The `talehoard` npm package, the `create-talehoard` scaffolder and the starter repo for the Deploy button come after this slice is agreed.
 - **First-run wizard** and setup checklist.
 - **A move that runs without the page open**, and a true timer for the feed check of a show that stays at its host (today it rides on visits).
 - **Host integrations.** Publishing from here to a host, or pulling a host's download numbers into the Downloads page, would need each host's own API. Following a feed works with every host and needs none.
-- **Sitemap**, people and topic pages.
+- **Sitemap** and topic pages.
 - **M4A durations.** MP3 is read automatically; other formats show no duration yet.
 - **More from the AI step.** Speaker names, formats other than MP3, running without the page open, and show notes.
 - **More from the stats.** Listen-through (how far people get), downloads in an episode's first 7 and 30 days, export, and pulling a prefix service's numbers in beside the site's own.

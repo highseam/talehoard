@@ -363,6 +363,37 @@ export async function listFeedEpisodes(st: Stores): Promise<EpisodeView[]> {
 	return episodes;
 }
 
+/** These episodes, where they are out. For a page that shows particular ones. */
+export async function episodesById(st: Stores, ids: string[]): Promise<EpisodeView[]> {
+	const wanted = [...new Set(ids)].slice(0, 80);
+	if (!wanted.length) return [];
+	const result = await st.cms.find(anon, 'episodes', { where: { id: { in: wanted } }, limit: wanted.length }, { depth: 1 });
+	return out(st, result.docs);
+}
+
+/** Where a new listener starts: the earliest full episode. Ones released together go by season and number. */
+export async function firstEpisode(st: Stores): Promise<EpisodeView | null> {
+	const result = await st.cms.find(anon, 'episodes', { sort: 'publishedAt', limit: 30 }, { depth: 1 });
+	const episodes = (await out(st, result.docs)).sort(
+		(a, b) =>
+			(a.publishedAt ?? '').localeCompare(b.publishedAt ?? '') || (a.season ?? 0) - (b.season ?? 0) || (a.number ?? Infinity) - (b.number ?? Infinity)
+	);
+	return episodes.find((e) => e.episodeType === 'full' && e.source === 'hosted') ?? episodes[0] ?? null;
+}
+
+/** Published documents as episodes, leaving out those whose release date is still to come. */
+async function out(st: Stores, docs: Doc[]): Promise<EpisodeView[]> {
+	const show = await getShow(st);
+	const episodes: EpisodeView[] = [];
+	for (const doc of docs) {
+		const episode = toEpisode(doc, 'list', show);
+		if (episode.publishedAt && new Date(episode.publishedAt).getTime() > Date.now()) continue;
+		await ensureDuration(st, doc, episode);
+		episodes.push(episode);
+	}
+	return episodes;
+}
+
 export async function getEpisode(st: Stores, slug: string): Promise<EpisodeView | null> {
 	// Depth 2, so the photos of the people credited come with them.
 	const result = await st.cms.find(anon, 'episodes', { where: { slug: { equals: slug } }, limit: 1 }, { depth: 2 });

@@ -8,6 +8,7 @@
 import { SUPPORT_LABEL_MAX, supportUrl } from './support';
 import type {
 	AccessFn,
+	BlockConfig,
 	CMSConfig,
 	CollectionConfig,
 	EmbedProviderConfig,
@@ -18,6 +19,7 @@ import { DEFAULT_THEME, parseHex, SCHEMES, THEMES } from './themes';
 import { parseTime, validZone } from './time';
 import { chaptersFromText } from './chapters';
 import { siteOrigin } from './url';
+import { buttonHref, isReservedSlug } from './pages';
 
 export interface PodcastOptions {
 	/** Slug of the image upload collection used for artwork and photos. */
@@ -111,6 +113,10 @@ const isSupportLabel: Check = (value) =>
 	empty(value) || String(value).trim().length <= SUPPORT_LABEL_MAX || `Keep this under ${SUPPORT_LABEL_MAX} characters. Podcast apps cut anything longer.`;
 const isSlug: Check = (value) =>
 	empty(value) || /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(String(value)) || 'Use lowercase letters, numbers and hyphens, like the-crowd';
+const isPageSlug: Check = (value) =>
+	!empty(value) && isReservedSlug(String(value)) ? `The site uses /${value} itself. Choose another address, like our-${value}` : isSlug(value);
+const isButtonUrl: Check = (value) =>
+	empty(value) || buttonHref(value) !== null || 'Use a full web address, an email link like mailto:hello@example.com, or a page here like /about';
 const isSiteAddress: Check = (value) => empty(value) || siteOrigin(value) !== null || 'Use the address on its own, like https://podcast.example.com';
 const isZone: Check = (value) => empty(value) || validZone(String(value).trim()) || 'Use a time zone name like Australia/Melbourne or Europe/London';
 const isTime: Check = (value) => empty(value) || parseTime(String(value)) !== null || 'Use a time like 12:30 or 1:02:03';
@@ -395,6 +401,123 @@ function episodesCollection(media: string): CollectionConfig {
 	};
 }
 
+/** What can be placed in a page between its paragraphs. */
+const PAGE_BLOCKS: BlockConfig[] = [
+	{
+		slug: 'episode',
+		labels: { singular: 'Play an episode', plural: 'Episodes' },
+		fields: [
+			{ name: 'episode', label: 'Episode (leave empty to use the choice below)', type: 'relationship', relationTo: 'episodes' },
+			{
+				name: 'otherwise',
+				label: 'When none is chosen',
+				type: 'select',
+				required: true,
+				defaultValue: 'latest',
+				options: [
+					{ label: 'The latest episode, whatever it is', value: 'latest' },
+					{ label: 'The first episode, for new listeners', value: 'first' }
+				]
+			}
+		]
+	},
+	{
+		slug: 'people',
+		labels: { singular: 'People', plural: 'People' },
+		fields: [
+			{ name: 'people', label: 'People, in order (leave empty to use the choice below)', type: 'relationship', relationTo: 'people', hasMany: true },
+			{
+				name: 'otherwise',
+				label: 'When none are chosen',
+				type: 'select',
+				required: true,
+				defaultValue: 'hosts',
+				options: [
+					{ label: 'The show\u2019s hosts', value: 'hosts' },
+					{ label: 'Everyone under People', value: 'everyone' }
+				]
+			},
+			{ name: 'bios', label: 'Show what is written about them', type: 'checkbox', defaultValue: true }
+		]
+	},
+	{
+		slug: 'button',
+		labels: { singular: 'Button', plural: 'Buttons' },
+		fields: [
+			{ name: 'label', label: 'Words on it', type: 'text', required: true, admin: { placeholder: 'Write to us' } },
+			{ name: 'url', label: 'Where it goes', type: 'text', required: true, validate: isButtonUrl, admin: { placeholder: 'https://, mailto: or /about' } }
+		]
+	}
+];
+
+function pagesCollection(media: string): CollectionConfig {
+	return {
+		slug: 'pages',
+		labels: { singular: 'Page', plural: 'Pages' },
+		versions: { drafts: true, schedulePublish: true },
+		admin: {
+			useAsTitle: 'title',
+			defaultColumns: ['title', 'slug', 'inMenu', '_status'],
+			groupsAs: 'tabs',
+			description: 'Optional. About, the cast, how to get in touch: anything that is not an episode.',
+			preview: { url: (doc, token) => `/preview/pages/${doc.id}?token=${encodeURIComponent(token)}` }
+		},
+		access: {
+			read: ({ req }) => (req.user ? true : { _status: { equals: 'published' } }),
+			create: isLoggedIn,
+			update: isLoggedIn,
+			delete: isLoggedIn
+		},
+		hooks: {
+			beforeValidate: [
+				({ data }) => {
+					if (data && !data.slug && typeof data.title === 'string') data.slug = slugify(data.title);
+					return data;
+				}
+			]
+		},
+		fields: [
+			{ name: 'title', type: 'text', required: true },
+			{
+				name: 'body',
+				label: 'Page',
+				type: 'richText',
+				uploads: media,
+				embeds: true,
+				blocks: PAGE_BLOCKS,
+				admin: { description: 'Write as you would in a document. Type / on an empty line to add a picture, a video, an episode, people or a button.' }
+			},
+			{
+				name: 'intro',
+				label: 'Opening line',
+				type: 'textarea',
+				maxLength: 300,
+				admin: { description: 'Optional. Larger, under the title. Search results use it too.' }
+			},
+			{
+				name: 'inMenu',
+				label: 'Show in the menu',
+				type: 'checkbox',
+				defaultValue: true,
+				admin: { position: 'sidebar', description: 'Once it is published. Untick for a page you only link to.' }
+			},
+			{ name: 'menuLabel', label: 'Name in the menu', type: 'text', maxLength: 30, admin: { position: 'sidebar', description: 'Only if the title is too long for it.' } },
+			{ name: 'menuOrder', label: 'Place in the menu', type: 'number', admin: { position: 'sidebar', description: '1 comes first. Pages without a number follow, by name.' } },
+			{
+				name: 'slug',
+				label: 'Address',
+				type: 'text',
+				unique: true,
+				validate: isPageSlug,
+				admin: { position: 'sidebar', description: 'The end of its web address. Filled from the title when left empty.' }
+			},
+			{ name: 'image', type: 'upload', relationTo: media, admin: { position: 'sidebar', description: 'Optional. Across the top of the page, and shown when it is shared.' } },
+			{ name: 'seoTitle', label: 'Search title', type: 'text', admin: { group: 'Search' } },
+			{ name: 'seoDescription', label: 'Search description', type: 'textarea', admin: { group: 'Search' } }
+		]
+	};
+}
+
 function showGlobal(media: string): GlobalConfig {
 	return {
 		slug: 'show',
@@ -602,7 +725,7 @@ export function podcast(options: PodcastOptions = {}) {
 	const media = options.media ?? 'media';
 	return (config: CMSConfig): CMSConfig => ({
 		...config,
-		collections: [episodesCollection(media), peopleCollection(media), audioCollection(options), ...config.collections],
+		collections: [episodesCollection(media), peopleCollection(media), pagesCollection(media), audioCollection(options), ...config.collections],
 		globals: [showGlobal(media), ...(config.globals ?? [])],
 		embeds: {
 			...config.embeds,

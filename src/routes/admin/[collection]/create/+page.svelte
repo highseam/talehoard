@@ -22,9 +22,25 @@
 	</h1>
 </div>
 
+{#if data.starters.length}
+	<p class="mb-6 flex flex-wrap items-center gap-2 text-sm">
+		<span class="text-(--color-muted)">Start with</span>
+		{#each [{ value: null, label: 'A blank page' }, ...data.starters] as starter (starter.label)}
+			<a
+				href={starter.value ? `?start=${starter.value}` : '?'}
+				aria-current={data.start === starter.value ? 'true' : undefined}
+				class="rounded-(--radius) border px-3 py-1.5 {data.start === starter.value
+					? 'border-(--color-primary) text-(--color-primary)'
+					: 'border-(--color-border) hover:bg-(--color-elevate)'}">{starter.label}</a
+			>
+		{/each}
+	</p>
+{/if}
+
 {#if pieces}
 	<AudioUpload onUnavailable={() => (plainForm = true)} />
 {:else}
+{#key data.start}
 <DocForm
 	collection={data.collection}
 	relOptions={data.relOptions}
@@ -36,4 +52,5 @@
 	draftAction={data.collection.drafts ? '?/draft' : undefined}
 	draftLabel="Create as draft"
 />
+{/key}
 {/if}

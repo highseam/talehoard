@@ -2,6 +2,7 @@
 	import '$lib/talehoard/themes/index.css';
 	import Player from '$lib/talehoard/components/Player.svelte';
 	import { onNavigate } from '$app/navigation';
+	import { page } from '$app/state';
 	import { accentStyle } from '$lib/talehoard/themes';
 	import { FONT_PRELOAD } from '$lib/talehoard/themes/fonts';
 	import type { LayoutData } from './$types';
@@ -41,10 +42,13 @@
 <div class="th-site" data-theme={data.show.theme} data-scheme={data.show.scheme} style={accentStyle(data.show.accent)}>
 	<a class="skip" href="#main">Skip to content</a>
 	<header class="site-header">
-		<div class="th-wrap bar">
+		<div class="th-wrap bar" class:with-pages={data.menu.length > 0}>
 			<a class="brand" href="/">{data.show.title}</a>
 			<nav aria-label="Site">
 				<a href="/">Episodes</a>
+				{#each data.menu as item (item.href)}
+					<a href={item.href} aria-current={page.url.pathname === item.href ? 'page' : undefined}>{item.label}</a>
+				{/each}
 				<a class="rss" href={data.show.feedHref}>RSS</a>
 				{#if data.show.support[0]}
 					<a href={data.show.support[0].url} rel="noopener" title={data.show.support[0].label}>Support</a>
@@ -118,6 +122,21 @@
 	nav a {
 		text-decoration: none;
 		padding: 8px 0;
+	}
+	nav a[aria-current='page'] {
+		text-decoration: underline;
+		text-decoration-color: currentColor;
+	}
+	/* A show with pages of its own can have a long menu: it takes a second line rather than squeeze the name. */
+	.with-pages {
+		flex-wrap: wrap;
+		gap: 0 32px;
+		padding-top: 10px;
+		padding-bottom: 10px;
+	}
+	.with-pages nav {
+		flex-wrap: wrap;
+		gap: 0 24px;
 	}
 	.brand:hover,
 	nav a:hover {

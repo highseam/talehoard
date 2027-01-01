@@ -5,6 +5,7 @@ import { formToData } from 'highseam/admin/form.js';
 import { loadRelOptions } from 'highseam/admin/server.js';
 import { APIError, ValidationError } from 'highseam/core/types.js';
 import { getShow, stores } from '$lib/talehoard/load';
+import { STARTERS, starterPage } from '$lib/talehoard/pages';
 import { dayIn } from '$lib/talehoard/time';
 
 /** A release date left empty means today, as a day in the show's time zone. */
@@ -13,7 +14,7 @@ async function today(locals: App.Locals, platform: App.Platform | undefined): Pr
 	return `${dayIn(show.timeZone)}T00:00:00.000Z`;
 }
 
-export const load: PageServerLoad = async ({ locals, params, platform }) => {
+export const load: PageServerLoad = async ({ locals, params, platform, url }) => {
 	const { cms, user } = locals;
 	if (!cms.hasCollection(params.collection)) error(404, 'Unknown collection');
 	const col = cms.collection(params.collection);
@@ -24,8 +25,14 @@ export const load: PageServerLoad = async ({ locals, params, platform }) => {
 		if ('name' in field && value !== undefined && typeof value !== 'function') defaults[field.name] = value;
 	}
 	if (params.collection === 'episodes') defaults.publishedAt = await today(locals, platform);
+	// A page can start filled in from what the show already says about itself.
+	const isPage = params.collection === 'pages';
+	const start = isPage ? url.searchParams.get('start') : null;
+	if (start) Object.assign(defaults, starterPage(start, await getShow(stores(locals, platform))));
 	return {
 		defaults,
+		start,
+		starters: isPage ? STARTERS.map(({ value, label }) => ({ value, label })) : [],
 		collection: toClientCollection(col),
 		relOptions: await loadRelOptions(cms, { user }, col)
 	};

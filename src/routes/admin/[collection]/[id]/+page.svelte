@@ -22,6 +22,7 @@
 		if (!slug || (data.collection.drafts && data.liveStatus !== 'published')) return null;
 		if (data.collection.slug === 'episodes') return `/episodes/${slug}`;
 		if (data.collection.slug === 'people') return `/people/${slug}`;
+		if (data.collection.slug === 'pages') return `/${slug}`;
 		return null;
 	});
 	const justCreated = $derived(page.url.searchParams.has('created'));
