@@ -79,7 +79,8 @@
 			{/if}
 		</div>
 		<div class="tools">
-			<PlayButton {episode} label={started && !here ? 'Carry on' : 'Play'} />
+			<!-- The page has a play button above, and the bar has one once it is playing. -->
+			{#if full && !here}<PlayButton {episode} label={started ? 'Carry on' : 'Play'} />{/if}
 			<button type="button" class="th-button" aria-pressed={full} onclick={() => (full = !full)}>{full ? 'Close storybook' : 'Fill the screen'}</button>
 		</div>
 		<ol class="strip" aria-label="Scenes so far">
@@ -217,13 +218,16 @@
 			margin-top: 10px;
 		}
 		.full {
-			align-content: start;
+			display: flex;
+			flex-direction: column;
+			margin: 0;
 			padding: calc(12px + env(safe-area-inset-top, 0px)) 14px 14px;
 		}
 		.full.with-player {
 			bottom: calc(112px + env(safe-area-inset-bottom, 0px));
 		}
 		.full .picture {
+			flex: none;
 			width: min(100%, 52vh);
 			height: auto;
 			max-width: none;
@@ -234,6 +238,10 @@
 		}
 		.full .strip {
 			display: none;
+		}
+		.full .words {
+			flex: 1;
+			min-height: 0;
 		}
 	}
 </style>
