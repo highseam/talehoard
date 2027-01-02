@@ -16,6 +16,8 @@
 
 	/** As the style below: where the scene's name moves up to the top, to leave room for the words. */
 	const SMALL = '(max-width: 760px), (orientation: portrait), (max-height: 480px)';
+	/** As the style below: a phone on its side, where the picture takes the full height and the words share what is beside it. */
+	const SIDE = '(orientation: landscape) and (max-height: 480px)';
 	const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 	const details = $derived(player.details);
 	const episode = $derived(player.episode);
@@ -30,10 +32,13 @@
 	});
 	// Long lines are cut to what fits in the space there is, and turn with the voice.
 	let wide = $state(0);
+	let tall = $state(0);
 	let paragraph: HTMLElement | undefined = $state();
 	const limit = $derived.by(() => {
 		if (!wide || !paragraph) return 100;
-		return roomFor(wide, parseFloat(getComputedStyle(paragraph).fontSize), matchMedia(SMALL).matches ? 3 : 5);
+		const { fontSize, lineHeight } = getComputedStyle(paragraph);
+		const rows = matchMedia(SIDE).matches ? Math.min(5, Math.max(1, Math.floor(tall / parseFloat(lineHeight)))) : matchMedia(SMALL).matches ? 3 : 5;
+		return roomFor(wide, parseFloat(fontSize), rows);
 	});
 	const pages = $derived(captions(details.lines, limit));
 	const line = $derived(pages[chapterAt(pages, player.currentTime)] ?? null);
@@ -111,7 +116,7 @@
 <svelte:document onfullscreenchange={() => (whole = Boolean(document.fullscreenElement))} />
 
 {#if episode}
-	<div class="full" role="dialog" aria-modal="true" aria-label="Now playing" tabindex="-1" bind:this={root} transition:fly={{ y: calm ? 0 : 60, duration: calm ? 0 : 220 }}>
+	<div class="full" class:listing={list} role="dialog" aria-modal="true" aria-label="Now playing" tabindex="-1" bind:this={root} transition:fly={{ y: calm ? 0 : 60, duration: calm ? 0 : 220 }}>
 		<header>
 			<button type="button" class="icon" onclick={closeNowPlaying} aria-label="Close the full-screen player" title="Close (Esc)">
 				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7" /></svg>
@@ -140,7 +145,7 @@
 				{/if}
 			</div>
 
-			<div class="words">
+			<div class="words" bind:clientHeight={tall}>
 				<h2 class="th-display">{scene >= 0 ? scenes[scene].title : episode.title}</h2>
 				<p bind:this={paragraph} bind:clientWidth={wide}>{#if line}{#if line.speaker}<strong>{line.speaker}</strong>{/if} {line.text}{/if}</p>
 			</div>
@@ -490,7 +495,7 @@
 	}
 
 	/* Upright: a phone, or a narrow window. The picture sits on top; the lists take the place of picture and words. */
-	@media (max-width: 760px), (orientation: portrait) {
+	@media (orientation: portrait), (max-width: 760px) and (min-height: 481px) {
 		.full {
 			gap: 10px;
 			padding-left: calc(16px + env(safe-area-inset-left, 0px));
@@ -548,24 +553,74 @@
 			justify-content: space-between;
 		}
 	}
-	/* A phone on its side: every line of height goes to the picture. */
-	@media (max-height: 480px) and (orientation: landscape) {
+	/* A phone on its side, in a browser tab or filling the screen: the picture has the whole height, everything else is beside it. */
+	@media (orientation: landscape) and (max-height: 480px) {
 		.full {
-			gap: 6px;
-			padding-top: 6px;
-			padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+			--high: calc(100vh - 12px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+			grid-template: 'picture top' auto 'picture words' minmax(0, 1fr) 'picture controls' auto / auto minmax(0, 1fr);
+			gap: 4px 20px;
+			padding: calc(6px + env(safe-area-inset-top, 0px)) calc(12px + env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) calc(12px + env(safe-area-inset-left, 0px));
+		}
+		@supports (height: 100dvh) {
+			.full {
+				--high: calc(100dvh - 12px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+			}
+		}
+		header {
+			grid-area: top;
+		}
+		.stage,
+		.stage.list {
+			display: contents;
+		}
+		/* Never so wide that the buttons beside it run out of room. */
+		.picture {
+			grid-area: picture;
+			align-self: center;
+			width: min(var(--high), 100vw - 370px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+			height: auto;
+			max-width: none;
+		}
+		.words {
+			grid-area: words;
+			align-self: stretch;
+			display: grid;
+			align-content: center;
+			max-width: none;
+		}
+		.words p {
+			margin: 0;
+			min-height: 0;
+			font-size: clamp(1.05rem, 5.2vh, 1.35rem);
+		}
+		/* The lists take the picture's place, and the controls stay within reach. */
+		.full.listing {
+			grid-template-columns: minmax(0, 1fr) minmax(326px, 1fr);
+		}
+		.list .picture {
+			display: none;
+		}
+		.lists {
+			grid-area: picture;
+		}
+		footer {
+			grid-area: controls;
+			max-width: none;
+		}
+		.controls {
+			grid-template-columns: auto minmax(0, 1fr);
+			margin-top: 2px;
+		}
+		.middle {
+			justify-content: space-between;
+			gap: 4px;
 		}
 		.toggle {
 			width: 48px;
 			height: 48px;
 		}
-		.stage {
-			gap: 24px;
-		}
-		.words p {
-			margin: 0;
-			min-height: 0;
-			font-size: 1.1rem;
+		.next {
+			display: none;
 		}
 	}
 	/* Either of those: the scene's name sits under the episode's, in place of the show's. */
