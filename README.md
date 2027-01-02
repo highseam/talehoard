@@ -354,6 +354,39 @@ The time zone is a show setting. Nobody has to find it: the first time someone o
 
 Imported episodes keep the exact moment their old feed gave, so their dates in podcast apps do not move.
 
+## Releasing episodes: scheduled, announced, previewed
+
+Publish an episode with a release date to come and it waits. Until then it has three possible faces:
+
+| | What the public sees |
+| --- | --- |
+| Published, date to come | Nothing. Its address answers as if it did not exist |
+| The same, with **Announce it before it is out** ticked | Its title, excerpt and date, marked as coming soon, on the home page and at its own address |
+| Draft | Nothing, and it does not come out by itself |
+
+Waiting means locked on the server, not hidden on the page. The audio file, the pictures, the notes, the transcript, the chapters and the cast are refused to anyone who asks, and the episode is not in the feed. At the release moment all of it opens together; a page left open on the announcement turns into the episode. Anybody credited only on episodes still to come has no page either, so a guest or a character is not given away. A picture that is also used somewhere public stays up.
+
+The excerpt is public as soon as an episode is announced. Write it knowing that.
+
+**Preview** in the admin's menu shows the real site before then, on a computer or, by link, a phone. Choose *everything* (drafts too), or *a day* to see exactly what listeners will find by the end of it. It works by running the site at another time, so there is no second version to drift from the first. The feed never shows a preview, plays are not counted, and a yellow bar says what you are looking at. The same page lists what is waiting and what each one is missing. A link lasts three days and cannot be called back.
+
+Reading `/api` needs a sign-in. The public reads pages.
+
+## Seasons, and shows told in order
+
+For a story, set **How the show is told** to *A story, in order* under Seasons in Show settings. Then:
+
+- The home page offers two ways in: *Start at the beginning* for somebody new, and the latest episode for somebody who is up to date.
+- Each season has a tab and an address (`/seasons/2`), oldest episode first. The home page opens on the season the show is up to. With one season there are no tabs.
+- The player's next and previous follow the story.
+- The feed is marked `serial`, so podcast apps start new listeners at episode one.
+
+Give each episode a season and a number. A season can have a name, a few words and a picture, all optional.
+
+An episode whose Type is **Bonus** gets a tab of its own, which the show can rename ("Detours", "Extras"). **Best after** says where it fits: it is pointed at from that place in the season, never plays by itself in the middle of the story, and leads back to it afterwards.
+
+Left on *Newest first*, a show looks as it always has.
+
 ## Pages
 
 Everything here is optional. To add a page, open **Pages** in the admin and press Create new. A title is all it needs; the address, the menu entry and the search text follow from it. Two starts come filled in from what the show already says about itself: **About the show** and **The people on it**.

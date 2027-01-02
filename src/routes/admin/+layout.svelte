@@ -35,7 +35,7 @@
 <Toasts />
 {#if data.user}<CommandPalette bind:open={paletteOpen} collections={data.collections} globals={data.globals} />{/if}
 {#snippet links()}
-				{#each [{ href: '/admin', label: 'Overview', active: page.url.pathname === '/admin' }, { href: '/admin/stats', label: 'Downloads', active: isActive('stats') }, { href: '/admin/import', label: 'Import', active: isActive('import') }, { href: '/admin/ai', label: 'AI connection', active: isActive('ai') }] as link (link.href)}
+				{#each [{ href: '/admin', label: 'Overview', active: page.url.pathname === '/admin' }, { href: '/admin/preview', label: 'Preview', active: isActive('preview') }, { href: '/admin/stats', label: 'Downloads', active: isActive('stats') }, { href: '/admin/import', label: 'Import', active: isActive('import') }, { href: '/admin/ai', label: 'AI connection', active: isActive('ai') }] as link (link.href)}
 					<a
 						href={link.href}
 						aria-current={link.active ? 'page' : undefined}

@@ -237,7 +237,7 @@ function episodesCollection(media: string): CollectionConfig {
 			useAsTitle: 'title',
 			defaultColumns: ['title', 'number', 'publishedAt', '_status'],
 			groupsAs: 'tabs',
-			description: 'Drafts stay private until published. A future release date holds an episode back until that day begins.',
+			description: 'Drafts stay private until published. A release date still to come holds an episode back until that day begins: its page, audio, pictures and place in the feed all wait. To see it in place before then, use Preview in the menu.',
 			filters: ['source', 'episodeType'],
 			// The preview pane beside the form: the real episode page, showing the draft.
 			preview: { url: (doc, token) => `/preview/episodes/${doc.id}?token=${encodeURIComponent(token)}` }
@@ -395,6 +395,17 @@ function episodesCollection(media: string): CollectionConfig {
 				type: 'date',
 				admin: { position: 'sidebar', description: "The day it comes out, in the show's time zone. A day still to come holds it back until then." }
 			},
+			{
+				name: 'teaser',
+				label: 'Announce it before it is out',
+				type: 'checkbox',
+				defaultValue: false,
+				admin: {
+					position: 'sidebar',
+					description:
+						'For a published episode with a release date to come. Shows its title, excerpt and date, marked as coming soon. The audio, pictures, notes, transcript and cast stay locked until then. Left off, nobody can tell it exists.'
+				}
+			},
 			{ name: 'number', label: 'Episode number', type: 'number', admin: { position: 'sidebar' } },
 			{ name: 'season', type: 'number', admin: { position: 'sidebar' } },
 			{
@@ -408,6 +419,13 @@ function episodesCollection(media: string): CollectionConfig {
 					{ label: 'Bonus', value: 'bonus' }
 				],
 				admin: { position: 'sidebar' }
+			},
+			{
+				name: 'after',
+				label: 'Best after',
+				type: 'relationship',
+				relationTo: 'episodes',
+				admin: { position: 'sidebar', description: 'For a bonus episode in a show told in order: the episode to have heard first. It is pointed at from there, and playing it leads back to the story.' }
 			},
 			{ name: 'explicit', type: 'checkbox', admin: { position: 'sidebar' } },
 			{
@@ -665,6 +683,40 @@ function showGlobal(media: string): GlobalConfig {
 				relationTo: 'people',
 				hasMany: true,
 				admin: { description: 'The regular voices of the show, introduced on the home page. Add them under People first.' }
+			},
+			{
+				name: 'order',
+				label: 'How the show is told',
+				type: 'select',
+				defaultValue: 'newest',
+				options: [
+					{ label: 'Newest first: any episode can be the first', value: 'newest' },
+					{ label: 'A story, in order: start at the beginning', value: 'story' }
+				],
+				admin: {
+					group: 'Seasons',
+					description:
+						'A story gets a tab for each season, oldest episode first, with one place to start for newcomers and another for the latest. Podcast apps are told to start new listeners at episode one. Give each episode a season and a number.'
+				}
+			},
+			{
+				name: 'seasons',
+				label: 'About each season',
+				type: 'array',
+				admin: { group: 'Seasons', description: 'Optional. Tabs appear by themselves from the episodes. Add a season here to give it a name, a few words or a picture.' },
+				fields: [
+					{ name: 'number', type: 'number', required: true },
+					{ name: 'name', type: 'text', admin: { placeholder: 'The Road Out' } },
+					{ name: 'intro', label: 'A few words', type: 'textarea' },
+					{ name: 'picture', type: 'upload', relationTo: media }
+				]
+			},
+			{
+				name: 'bonusLabel',
+				label: 'What to call bonus episodes',
+				type: 'text',
+				maxLength: 24,
+				admin: { group: 'Seasons', placeholder: 'Bonus', description: 'The name on their tab, for a show told in order. An episode is a bonus when its Type says so.' }
 			},
 			{
 				name: 'transcriptLayout',

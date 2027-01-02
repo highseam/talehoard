@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asInstant, dayIn, dayStart, formatDate, releaseInstant, validZone } from './time';
+import { asInstant, dayIn, dayStart, daysUntil, formatDate, releaseInstant, releaseText, soonText, validZone } from './time';
 
 describe('days in a time zone', () => {
 	it('knows a real zone from a made-up one', () => {
@@ -68,5 +68,20 @@ describe('formatDate', () => {
 		}
 		expect(formatDate(null)).toBe('');
 		expect(formatDate('2026-12-05T00:00:00.000Z', 'not a language', 'short', 'Mars/Olympus')).toBe('Dec 5, 2026');
+	});
+});
+
+describe('when something comes out', () => {
+	const zone = 'Australia/Melbourne';
+	it('is a day, with the time only when it is not the start of it', () => {
+		expect(releaseText('2027-01-11T13:00:00.000Z', 'en-AU', zone)).toMatch(/^Tuesday,? 12 January$/);
+		expect(releaseText('2027-01-12T08:00:00.000Z', 'en-AU', zone)).toMatch(/^Tuesday,? 12 January, 7:00\s?pm$/i);
+		expect(releaseText('nonsense')).toBe('');
+	});
+	it('is counted in the show\u2019s own days', () => {
+		// Eleven at night to midnight: an hour away, and tomorrow.
+		expect(daysUntil('2027-01-11T13:00:00.000Z', zone, Date.parse('2027-01-11T12:00:00.000Z'))).toBe(1);
+		expect(daysUntil('2027-01-12T08:00:00.000Z', zone, Date.parse('2027-01-11T14:00:00.000Z'))).toBe(0);
+		expect([soonText(0), soonText(1), soonText(4), soonText(40)]).toEqual(['today', 'tomorrow', 'in 4 days', '']);
 	});
 });

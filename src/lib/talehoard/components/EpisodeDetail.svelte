@@ -11,6 +11,7 @@
 	import Transcript from './Transcript.svelte';
 	import { named } from '../chapters';
 	import { platformLabel } from '../preset';
+	import { placeText } from '../seasons';
 	import { formatDate, formatTime } from '../time';
 	import type { EpisodeView, PlayerEpisode, ShowView } from '../types';
 
@@ -74,12 +75,19 @@
 		{/if}
 		<div class="words">
 		<p class="meta th-muted th-num">
-			{#if episode.number}<span>Episode {episode.number}</span>{/if}
+			{#if episode.episodeType === 'bonus' && show.order === 'story'}<span>{show.bonusLabel}</span>
+			{:else if show.order === 'story' && episode.season !== null}<span>{placeText(episode)}</span>
+			{:else if episode.number}<span>Episode {episode.number}</span>{/if}
 			{#if date}<span>{date}</span>{/if}
 			{#if episode.audio?.duration}<span>{formatTime(episode.audio.duration)}</span>{/if}
 		</p>
 		<h1 class="th-display">{episode.title}</h1>
 		{#if episode.excerpt}<p class="lede">{episode.excerpt}</p>{/if}
+		{#if episode.after && placeText(episode.after)}
+			<p class="fits">
+				Best after {#if episode.after.slug}<a href="/episodes/{episode.after.slug}">{placeText(episode.after).toLowerCase()}</a>{:else}{placeText(episode.after).toLowerCase()}{/if}
+			</p>
+		{/if}
 
 		<div class="actions">
 			{#if playable}
@@ -276,6 +284,9 @@
 		max-width: 56ch;
 		font-size: 1.15em;
 		line-height: 1.45;
+	}
+	.fits {
+		margin: 14px 0 0;
 	}
 	.actions {
 		display: flex;

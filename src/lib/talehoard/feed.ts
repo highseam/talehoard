@@ -118,7 +118,8 @@ export function buildFeed(input: FeedInput): string {
 	// After a move: the old feed redirects here, and this tells Apple Podcasts the same thing from this end.
 	if (show.moved) xml += tag('itunes:new-feed-url', feedUrl);
 	xml += tag('itunes:author', show.author);
-	xml += tag('itunes:type', 'episodic');
+	// A story is offered from its first episode, a show of separate episodes from its latest.
+	xml += tag('itunes:type', show.order === 'story' ? 'serial' : 'episodic');
 	xml += tag('itunes:explicit', show.explicit ? 'true' : 'false');
 	// A hidden show asks Apple Podcasts, and the directories that follow its tags, not to list it.
 	if (show.hidden) xml += tag('itunes:block', 'Yes');

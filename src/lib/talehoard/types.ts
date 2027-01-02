@@ -83,6 +83,69 @@ export interface EpisodeView {
 	notes: unknown;
 	seoTitle: string | null;
 	seoDescription: string | null;
+	/** For a bonus episode: the one it is best heard after. */
+	after?: AfterView | null;
+}
+
+/** Where a bonus episode fits. No title, so it gives nothing away about an episode that is not out. */
+export interface AfterView {
+	id: string;
+	season: number | null;
+	number: number | null;
+	/** Its page, once it is out. */
+	slug: string | null;
+}
+
+/**
+ * All the public is told about an episode that is announced and not out yet.
+ * Built field by field from the document, never by copying it: whatever is
+ * added here is public weeks before the episode is.
+ */
+export interface TeaserView {
+	slug: string;
+	title: string;
+	excerpt: string | null;
+	season: number | null;
+	number: number | null;
+	episodeType: EpisodeView['episodeType'];
+	publishedAt: string;
+	/** Days until then in the show's time zone. 0 is today. */
+	inDays: number;
+}
+
+/** What a show says about one of its seasons. All optional. */
+export interface SeasonInfo {
+	number: number;
+	name: string | null;
+	intro: string | null;
+	imageUrl: string | null;
+}
+
+export interface SeasonTab {
+	/** "2", or "bonus". */
+	key: string;
+	label: string;
+	href: string;
+}
+
+export type SeasonItem =
+	| { kind: 'episode'; episode: EpisodeView; playable: PlayerEpisode | null }
+	| { kind: 'teaser'; teaser: TeaserView }
+	/** A bonus episode that fits here, pointed at from the main story. */
+	| { kind: 'detour'; slug: string; title: string };
+
+/** One season of a story, and the way in to the rest. */
+export interface StoryView {
+	tabs: SeasonTab[];
+	/** Null before anything is out or announced. */
+	current: { key: string; label: string; name: string | null; intro: string | null; imageUrl: string | null } | null;
+	items: SeasonItem[];
+	/** For somebody new. */
+	first: PlacedEpisode | null;
+	/** For somebody who is up to date. */
+	latest: PlacedEpisode | null;
+	/** The next one to come out, where it has been announced. */
+	next: TeaserView | null;
 }
 
 export interface ShowView {
@@ -117,6 +180,12 @@ export interface ShowView {
 	follows: boolean;
 	/** The feed to send subscribers to: the host's when the site follows one, otherwise this site's own. */
 	feedHref: string;
+	/** 'newest' lists the latest first. 'story' is told in order: seasons, oldest first, with a place to start. */
+	order: 'newest' | 'story';
+	/** What the show says about its seasons, by number. */
+	seasons: SeasonInfo[];
+	/** What this show calls its bonus episodes. */
+	bonusLabel: string;
 	/** The regular voices, introduced on the home page. */
 	hosts: PersonView[];
 	/** Where an episode's transcript is shown: under the notes, in a tab, or on its own page. */

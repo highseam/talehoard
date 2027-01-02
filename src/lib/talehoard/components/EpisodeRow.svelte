@@ -20,8 +20,9 @@
 		playable,
 		locale = 'en',
 		zone = 'UTC',
-		art = null
-	}: { episode: EpisodeView; playable: PlayerEpisode | null; locale?: string; zone?: string; art?: string | null } = $props();
+		art = null,
+		fits = null
+	}: { episode: EpisodeView; playable: PlayerEpisode | null; locale?: string; zone?: string; art?: string | null; /** Where a bonus episode belongs. */ fits?: string | null } = $props();
 
 	const current = $derived(isCurrent(episode.slug));
 </script>
@@ -46,6 +47,7 @@
 		<div class="text">
 			<h3 class="th-display title"><a href="/episodes/{episode.slug}">{episode.title}</a></h3>
 			{#if episode.excerpt}<p class="excerpt th-muted">{episode.excerpt}</p>{/if}
+			{#if fits}<p class="excerpt">{fits}</p>{/if}
 		</div>
 	</div>
 	<span class="date th-num th-muted">{formatDate(episode.publishedAt, locale, 'short', zone)}</span>

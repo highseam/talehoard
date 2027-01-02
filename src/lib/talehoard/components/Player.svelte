@@ -40,7 +40,8 @@
 	$effect(() => {
 		const slug = player.episode?.slug;
 		if (!slug) return;
-		fetch(`/episodes/${slug}/player.json`)
+		// A preview asks at an address of its own, or Cloudflare may answer with the public's copy.
+		fetch(`/episodes/${slug}/player.json${page.data.preview ? '?preview' : ''}`)
 			.then((response) => (response.ok ? response.json() : null))
 			.then((details: PlayerDetails | null) => {
 				if (details && player.episode?.slug === slug) player.details = details;

@@ -7,6 +7,8 @@ declare global {
 		interface Locals {
 			cms: CMS;
 			user: Doc | null;
+			/** This visitor is previewing the site. Never set in the admin or for the feed. */
+			preview?: import('$lib/talehoard/sitePreview').SitePreview | null;
 		}
 		interface PageState {
 			/** The full-screen player is open. */

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import '$lib/talehoard/themes/index.css';
 	import Player from '$lib/talehoard/components/Player.svelte';
+	import PreviewBar from '$lib/talehoard/components/PreviewBar.svelte';
 	import { onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { accentStyle } from '$lib/talehoard/themes';
@@ -41,6 +42,7 @@
 
 <div class="th-site" data-theme={data.show.theme} data-scheme={data.show.scheme} style={accentStyle(data.show.accent)}>
 	<a class="skip" href="#main">Skip to content</a>
+	{#if data.preview}<PreviewBar showing={data.preview} />{/if}
 	<header class="site-header">
 		<div class="th-wrap bar" class:with-pages={data.menu.length > 0}>
 			<a class="brand" href="/">{data.show.title}</a>

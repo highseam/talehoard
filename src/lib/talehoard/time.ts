@@ -120,6 +120,36 @@ export function asInstant(iso: string): string {
 	return DAY_ONLY.test(exact) ? new Date(Date.parse(exact) + 1).toISOString() : exact;
 }
 
+/** Whole days from one moment to another, counted on the show's calendar: tomorrow is 1, however few hours away. */
+export function daysUntil(iso: string, zone: string, from: number): number {
+	const day = (at: number) => Date.parse(`${dayIn(zone, new Date(at))}T00:00:00Z`);
+	return Math.round((day(Date.parse(iso)) - day(from)) / 86_400_000);
+}
+
+/** When something comes out: "Tuesday 12 January", with the time if it is not simply when that day begins. */
+export function releaseText(iso: string, locale = 'en', zone = 'UTC'): string {
+	const date = new Date(iso);
+	if (Number.isNaN(date.getTime())) return '';
+	const timeZone = validZone(zone) ? zone : 'UTC';
+	const midnight = wallClock(date, timeZone) % 86_400_000 < 60_000;
+	const options: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long', timeZone };
+	const clock: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit', timeZone };
+	const write = (language: string) =>
+		new Intl.DateTimeFormat(language, options).format(date) + (midnight ? '' : `, ${new Intl.DateTimeFormat(language, clock).format(date)}`);
+	try {
+		return write(locale);
+	} catch {
+		return write('en');
+	}
+}
+
+/** "today", "tomorrow", "in 4 days". Empty once it is further off than a fortnight: the date says it better. */
+export function soonText(days: number): string {
+	if (days <= 0) return 'today';
+	if (days === 1) return 'tomorrow';
+	return days <= 14 ? `in ${days} days` : '';
+}
+
 /** A date for a page, as the day it is in the show's time zone. */
 export function formatDate(iso: string | null | undefined, locale = 'en', month: 'short' | 'long' = 'short', zone = 'UTC'): string {
 	if (!iso) return '';

@@ -4,6 +4,9 @@ import type { EpisodeView, ShowView } from './types';
 
 const show: ShowView = {
 	title: 'Nowhere Else to Be',
+	order: 'newest',
+	seasons: [],
+	bonusLabel: 'Bonus',
 	description: 'Two people & one question.',
 	author: 'Maya and Alex',
 	ownerName: 'Maya',
@@ -253,5 +256,13 @@ describe('buildFeed', () => {
 			]
 		});
 		expect(xml.indexOf('<title>New</title>')).toBeLessThan(xml.indexOf('<title>Old</title>'));
+	});
+});
+
+describe('a story', () => {
+	it('tells podcast apps to start at the beginning', () => {
+		const feed = (order: 'newest' | 'story') => buildFeed({ show: { ...show, order }, episodes: [], siteUrl: 'https://x.test', feedUrl: 'https://x.test/feed.xml' });
+		expect(feed('story')).toContain('<itunes:type>serial</itunes:type>');
+		expect(feed('newest')).toContain('<itunes:type>episodic</itunes:type>');
 	});
 });

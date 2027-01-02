@@ -1,9 +1,14 @@
 <script lang="ts">
 	import EpisodeRow from '$lib/talehoard/components/EpisodeRow.svelte';
+	import Lock from '$lib/talehoard/components/Lock.svelte';
 	import PlayButton from '$lib/talehoard/components/PlayButton.svelte';
+	import SeasonHeading from '$lib/talehoard/components/SeasonHeading.svelte';
+	import SeasonList from '$lib/talehoard/components/SeasonList.svelte';
+	import SeasonTabs from '$lib/talehoard/components/SeasonTabs.svelte';
+	import WaysIn from '$lib/talehoard/components/WaysIn.svelte';
 	import { about, summary } from '$lib/talehoard/about';
 	import { platformLabel } from '$lib/talehoard/preset';
-	import { formatDate, formatTime } from '$lib/talehoard/time';
+	import { formatDate, formatTime, releaseText, soonText } from '$lib/talehoard/time';
 	import { absolute } from '$lib/talehoard/url';
 	import type { PageData } from './$types';
 
@@ -98,6 +103,33 @@
 	</section>
 	{/if}
 
+	{#if data.story}
+		<WaysIn story={data.story} {show} />
+		<SeasonTabs tabs={data.story.tabs} current={data.story.current?.key ?? null} />
+		{#if data.story.current}
+			<SeasonHeading season={data.story.current} />
+			<SeasonList items={data.story.items} {show} />
+		{/if}
+	{/if}
+
+	{#if data.teasers.length}
+		<section class="coming" aria-labelledby="coming-label">
+			<h2 class="th-label" id="coming-label">Coming soon</h2>
+			<ul>
+				{#each data.teasers as teaser (teaser.slug)}
+					<li>
+						<Lock />
+						<div>
+							<h3><a href="/episodes/{teaser.slug}">{teaser.title}</a></h3>
+							{#if teaser.excerpt}<p class="th-muted">{teaser.excerpt}</p>{/if}
+							<p>Out {releaseText(teaser.publishedAt, show.language, show.timeZone)}{soonText(teaser.inDays) ? `, ${soonText(teaser.inDays)}` : ''}</p>
+						</div>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
+
 	{#if latest}
 		<section class="latest" aria-labelledby="latest-label">
 			<h2 class="th-label" id="latest-label">Latest episode</h2>
@@ -179,7 +211,7 @@
 		</section>
 	{/if}
 
-	{#if first && !latest}
+	{#if first && !latest && !data.story?.items.length && !data.teasers.length}
 		<section class="empty">
 			<h2 class="th-display">No episodes yet</h2>
 			<p>Publish your first one in the <a href="/admin">admin</a>. It will appear here and in the feed.</p>
@@ -295,6 +327,35 @@
 	.more {
 		font-size: var(--th-size-small);
 		font-weight: 600;
+	}
+
+	.coming {
+		padding-bottom: 32px;
+	}
+	.coming ul {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		border-top: 1px solid var(--th-line);
+	}
+	.coming li {
+		display: flex;
+		gap: 16px;
+		padding: 16px 0;
+		border-bottom: 1px solid var(--th-line);
+	}
+	.coming li :global(svg) {
+		flex-shrink: 0;
+		margin-top: 2px;
+	}
+	.coming h3 {
+		margin: 0;
+		font-size: var(--th-size-row);
+	}
+	.coming li p {
+		margin: 4px 0 0;
+		max-width: 60ch;
+		font-size: var(--th-size-small);
 	}
 
 	.earlier {

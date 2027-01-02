@@ -83,7 +83,7 @@ export function trackAudioRequest(event: RequestEvent, key: string, response: Re
 		userAgent,
 		asn: event.platform?.cf?.asn,
 		sameSite: isSameSite(event.request.headers, event.url.origin),
-		staff: Boolean(event.locals.user)
+		staff: Boolean(event.locals.user || event.locals.preview)
 	});
 	if (verdict.kind === 'ignore') return;
 
@@ -106,7 +106,7 @@ export function trackAudioRequest(event: RequestEvent, key: string, response: Re
  */
 export function trackListen(event: RequestEvent, key: string): void {
 	const db = event.platform?.env?.DB;
-	if (!db || event.locals.user) return;
+	if (!db || event.locals.user || event.locals.preview) return;
 	if (!isSameSite(event.request.headers, event.url.origin)) return;
 	const userAgent = event.request.headers.get('user-agent')?.trim() ?? '';
 	if (!userAgent || isBot(userAgent)) return;

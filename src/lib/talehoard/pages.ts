@@ -10,7 +10,7 @@
 import { focalObjectPosition, normalizeFocalPoint } from 'highseam/core/media.js';
 import type { RichTextNode } from 'highseam/core/richtext.js';
 import type { Doc } from 'highseam/core/types.js';
-import { episodesById, firstEpisode, getShow, listEpisodes, toPerson, toPlayerEpisode, type Stores } from './load';
+import { docsById, episodesById, firstEpisode, getShow, latestEpisode, toPerson, toPlayerEpisode, withheldPeople, type Stores } from './load';
 import { smartQuotes } from './typeset';
 import type { EmbedView, EpisodeView, PageRefs, PageView, PersonView, ShowView } from './types';
 
@@ -136,20 +136,6 @@ function placed(node: RichTextNode & Record<string, unknown>): Section | null {
 	}
 }
 
-/** D1 takes 100 values in one query; a few are spent on the query's own conditions. */
-const IDS_MAX = 80;
-
-async function byId(st: Stores, collection: string, ids: string[]): Promise<Doc[]> {
-	const wanted = [...new Set(ids)];
-	const docs: Doc[] = [];
-	for (let at = 0; at < wanted.length; at += IDS_MAX) {
-		const some = wanted.slice(at, at + IDS_MAX);
-		const found = await st.cms.find(anon, collection, { where: { id: { in: some } }, limit: some.length }, { depth: 1 });
-		docs.push(...found.docs);
-	}
-	return docs;
-}
-
 /** What a page's pictures and blocks point at. Nothing is asked for that the page does not use. */
 export async function pageRefs(st: Stores, body: RichTextNode[]): Promise<PageRefs> {
 	const parts = sections(body);
@@ -161,12 +147,15 @@ export async function pageRefs(st: Stores, body: RichTextNode[]): Promise<PageRe
 		parts.some((p) => p.kind === kind && p.otherwise === otherwise && (p.kind === 'episode' ? !p.id : !p.ids.length));
 
 	const [imageDocs, personDocs, chosen, latest, first, everyone] = await Promise.all([
-		byId(st, 'media', images),
-		byId(st, 'people', people),
+		docsById(st.cms, 'media', images, 1),
+		docsById(st.cms, 'people', people, 1),
 		episodesById(st, episodes),
-		falls('episode', 'latest') ? listEpisodes(st, { limit: 10 }).then((list) => list.episodes[0] ?? null) : null,
+		falls('episode', 'latest') ? latestEpisode(st) : null,
 		falls('episode', 'first') ? firstEpisode(st) : null,
-		falls('people', 'everyone') ? st.cms.find(anon, 'people', { sort: 'name', limit: 100 }, { depth: 1 }).then((r) => r.docs) : []
+		falls('people', 'everyone') ? Promise.all([st.cms.find(anon, 'people', { sort: 'name', limit: 100 }, { depth: 1 }), withheldPeople(st)]).then(([r, withheld]) =>
+					r.docs.filter((doc) => !withheld.has(String(doc.id)))
+				)
+			: []
 	]);
 	const playable = (episode: EpisodeView) => ({ episode, playable: toPlayerEpisode(episode, show) });
 	const views = (docs: Doc[]) => docs.map(toPerson).filter((p): p is PersonView => p !== null);
