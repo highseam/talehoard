@@ -8,7 +8,7 @@
 	import { onMount } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import { captions, roomFor } from '../captions';
-	import { chapterAt, fadeAt, named, pictureAt } from '../chapters';
+	import { chapterAt, comingUp, fadeAt, named, pictureAt } from '../chapters';
 	import { openNowPlaying } from '../nowPlaying';
 	import { isCurrent, play, player } from '../player.svelte';
 	import { reachedPosition, resumePosition } from '../playerStore';
@@ -42,6 +42,11 @@
 	const shown = $derived(started ? chapterAt(pictures, time) : -1);
 	const picture = $derived((started ? pictureAt(chapters, time) : null) ?? (cover ? { url: cover, alt: '' } : null));
 	const turn = $derived(calm ? 0 : fadeAt(chapters, time));
+	// Fetched ahead while it plays, so a quick change of picture never waits for the network. Nothing is shown early.
+	const ahead = $derived(here && player.playing ? comingUp(chapters, time).map((image) => image.url).join('\n') : '');
+	$effect(() => {
+		for (const url of ahead.split('\n')) if (url) new Image().src = url;
+	});
 	let wide = $state(0);
 	let words: HTMLElement | undefined = $state();
 	const limit = $derived(wide && words ? roomFor(Math.min(wide, 480), parseFloat(getComputedStyle(words).fontSize) * 1.15, 4) : 120);

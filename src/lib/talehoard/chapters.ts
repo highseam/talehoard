@@ -35,6 +35,13 @@ export function pictureAt<T>(chapters: { start: number; image?: T }[], time: num
 	return null;
 }
 
+/** The next few pictures after `time`, to be fetched before they are wanted. */
+export function comingUp<T>(chapters: { start: number; image?: T }[], time: number, count = 4): T[] {
+	const pictures = chapters.filter((chapter) => chapter.image);
+	const next = chapterAt(pictures, time) + 1;
+	return pictures.slice(next, next + count).map((chapter) => chapter.image!);
+}
+
 /**
  * How long the picture at `time` takes to fade in, in milliseconds. Slow as a
  * rule; when the pictures come thick and fast, a fight say, each is there

@@ -7,7 +7,7 @@
 	 */
 	import { fade, fly } from 'svelte/transition';
 	import { captions, roomFor } from '../captions';
-	import { chapterAt, fadeAt, named, pictureAt } from '../chapters';
+	import { chapterAt, comingUp, fadeAt, named, pictureAt } from '../chapters';
 	import { closeNowPlaying } from '../nowPlaying';
 	import { beside, isCurrent, nextRate, play, player, seekBy, setKeepGoing } from '../player.svelte';
 	import { formatTime } from '../time';
@@ -23,6 +23,11 @@
 	const scene = $derived(chapterAt(scenes, player.currentTime));
 	const picture = $derived(pictureAt(details.chapters, player.currentTime) ?? (episode?.coverUrl ? { url: episode.coverUrl, alt: '' } : null));
 	const turn = $derived(calm ? 0 : fadeAt(details.chapters, player.currentTime));
+	// Fetched ahead while it plays, so a quick change of picture never waits for the network. Nothing is shown early.
+	const ahead = $derived(player.playing ? comingUp(details.chapters, player.currentTime).map((image) => image.url).join('\n') : '');
+	$effect(() => {
+		for (const url of ahead.split('\n')) if (url) new Image().src = url;
+	});
 	// Long lines are cut to what fits in the space there is, and turn with the voice.
 	let wide = $state(0);
 	let paragraph: HTMLElement | undefined = $state();
