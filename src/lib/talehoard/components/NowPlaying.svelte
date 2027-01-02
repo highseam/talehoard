@@ -7,7 +7,7 @@
 	 */
 	import { fade, fly } from 'svelte/transition';
 	import { captions, roomFor } from '../captions';
-	import { chapterAt, named, pictureAt } from '../chapters';
+	import { chapterAt, fadeAt, named, pictureAt } from '../chapters';
 	import { closeNowPlaying } from '../nowPlaying';
 	import { beside, isCurrent, nextRate, play, player, seekBy, setKeepGoing } from '../player.svelte';
 	import { formatTime } from '../time';
@@ -22,6 +22,7 @@
 	const scenes = $derived(named(details.chapters));
 	const scene = $derived(chapterAt(scenes, player.currentTime));
 	const picture = $derived(pictureAt(details.chapters, player.currentTime) ?? (episode?.coverUrl ? { url: episode.coverUrl, alt: '' } : null));
+	const turn = $derived(calm ? 0 : fadeAt(details.chapters, player.currentTime));
 	// Long lines are cut to what fits in the space there is, and turn with the voice.
 	let wide = $state(0);
 	let paragraph: HTMLElement | undefined = $state();
@@ -129,7 +130,7 @@
 			<div class="picture">
 				{#if picture}
 					{#key picture.url}
-						<img src={picture.url} alt={picture.alt} in:fade={{ duration: calm ? 0 : 700 }} out:fade={{ delay: calm ? 0 : 700, duration: 0 }} />
+						<img src={picture.url} alt={picture.alt} in:fade={{ duration: turn }} out:fade={{ delay: turn, duration: 0 }} />
 					{/key}
 				{/if}
 			</div>

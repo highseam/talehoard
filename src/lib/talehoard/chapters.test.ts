@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chaptersFromText, chapterAt, named, pictureAt } from './chapters';
+import { chaptersFromText, chapterAt, fadeAt, named, pictureAt } from './chapters';
 
 describe('chaptersFromText', () => {
 	it('reads one chapter per line, a time then a title', () => {
@@ -51,6 +51,19 @@ describe('pictures', () => {
 
 	it('keeps the last picture through a chapter without one, and shows none before the first', () => {
 		expect([10, 61, 130, 181].map((time) => pictureAt(list, time))).toEqual([null, 'shore', 'shore', 'hall']);
+	});
+});
+
+describe('fadeAt', () => {
+	const list = [{ start: 0, image: 'hall' }, { start: 20, image: 'fire' }, { start: 21 }, { start: 22.5, image: 'claw' }, { start: 23, image: 'dust' }];
+
+	it('is slow for a picture that stays, and quick for one that does not', () => {
+		expect([5, 20, 22.5, 23, 900].map((time) => fadeAt(list, time))).toEqual([700, 250, 100, 700, 700]);
+	});
+
+	it('is the usual fade before there is a picture, and when there are none', () => {
+		expect(fadeAt([{ start: 9, image: 'hall' }], 1)).toBe(700);
+		expect(fadeAt([], 1)).toBe(700);
 	});
 });
 

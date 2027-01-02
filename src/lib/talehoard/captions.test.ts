@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { captions, pagesOf } from './captions';
+import { captions, pagesOf, saidAt } from './captions';
 
 const LONG =
 	"A farmyard. Twenty hens. Nineteen of them are ordinary. The twentieth is called Hatchet. She's sitting on the only egg, and she has the eyes of a retired soldier.";
@@ -27,6 +27,27 @@ describe('pagesOf', () => {
 	it('does not leave one short word on its own page', () => {
 		const pages = pagesOf('He looks at the gate for a good long while now. He looks at the cow for even longer. Seven.', 60);
 		expect(pages.at(-1)!.length).toBeGreaterThan(20);
+	});
+});
+
+describe('saidAt', () => {
+	const lines = [
+		{ start: 10, speaker: 'Narrator', text: LONG },
+		{ start: 20, speaker: 'Maren', text: 'Right.' }
+	];
+
+	it('is the start of the line for its first words, and later for later ones', () => {
+		expect(saidAt(lines, 0, 'A farmyard')).toBe(10);
+		const hens = saidAt(lines, 0, 'Twenty hens')!;
+		const eyes = saidAt(lines, 0, 'the eyes of')!;
+		expect(hens).toBeGreaterThan(10);
+		expect(eyes).toBeGreaterThan(hens);
+		expect(eyes).toBeLessThan(20);
+	});
+
+	it('is null for words that are not there', () => {
+		expect(saidAt(lines, 0, 'a fox')).toBeNull();
+		expect(saidAt(lines, 7, 'Right')).toBeNull();
 	});
 });
 

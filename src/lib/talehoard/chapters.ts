@@ -35,6 +35,18 @@ export function pictureAt<T>(chapters: { start: number; image?: T }[], time: num
 	return null;
 }
 
+/**
+ * How long the picture at `time` takes to fade in, in milliseconds. Slow as a
+ * rule; when the pictures come thick and fast, a fight say, each is there
+ * almost at once, or it would be half gone before it was seen.
+ */
+export function fadeAt(chapters: { start: number; image?: unknown }[], time: number): number {
+	const pictures = chapters.filter((chapter) => chapter.image);
+	const index = chapterAt(pictures, time);
+	const lasts = index >= 0 && pictures[index + 1] ? pictures[index + 1].start - pictures[index].start : Infinity;
+	return Math.round(Math.min(700, Math.max(100, lasts * 100)));
+}
+
 const LINE = /^(?:[-*•]\s*)?[([]?((?:\d{1,2}:)?\d{1,2}:\d{2})[)\]]?\s*(?:[-–—:|]\s*)?(\S.*)$/;
 const TRAILING_URL = /\s+(https?:\/\/\S+)$/;
 

@@ -65,6 +65,22 @@ function paceOf(lines: Caption[]): number {
 	return rates.length >= 8 ? rates[Math.floor(rates.length / 2)] : USUAL_PACE;
 }
 
+/** Seconds line `i` is spoken for, when its words weigh `total`. Silence after it, a door, some music: the words do not stretch to fill it. */
+function spokenFor(lines: { start: number }[], i: number, total: number, pace: number): number {
+	const gap = (lines[i + 1]?.start ?? Infinity) - lines[i].start;
+	return gap > 0 ? Math.min(gap, total * pace) : total * pace;
+}
+
+/** The moment `words` are reached inside line `i`, reckoned as the pages are. Null when the line does not have them. */
+export function saidAt(segments: TranscriptSegment[], i: number, words: string): number | null {
+	const lines = segments.filter((line): line is Caption => line.start !== null);
+	const before = lines[i]?.text.indexOf(words) ?? -1;
+	if (before < 0) return null;
+	const { start, text } = lines[i];
+	const total = weigh(text);
+	return start + (weigh(text.slice(0, before)) / total) * spokenFor(lines, i, total, paceOf(lines));
+}
+
 export function captions(segments: TranscriptSegment[], limit: number): Caption[] {
 	const lines = segments.filter((line): line is Caption => line.start !== null);
 	const pace = paceOf(lines);
@@ -72,9 +88,7 @@ export function captions(segments: TranscriptSegment[], limit: number): Caption[
 		const pages = pagesOf(line.text, Math.max(24, limit - (line.speaker ? line.speaker.length + 1 : 0)));
 		if (pages.length < 2) return [line];
 		const total = pages.reduce((sum, page) => sum + weigh(page), 0);
-		const gap = (lines[i + 1]?.start ?? Infinity) - line.start;
-		// Silence after the line, a door, some music: the words do not stretch to fill it.
-		const spoken = gap > 0 ? Math.min(gap, total * pace) : total * pace;
+		const spoken = spokenFor(lines, i, total, pace);
 		let said = 0;
 		return pages.map((text) => {
 			const start = line.start + (said / total) * spoken;
