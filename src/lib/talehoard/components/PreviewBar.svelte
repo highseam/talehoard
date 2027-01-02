@@ -4,7 +4,7 @@
 </script>
 
 <form class="bar" method="POST" action="/preview">
-	<p><strong>Preview:</strong> {showing}. Only you can see this.</p>
+	<p><strong>Preview:</strong> {showing}. Listeners can’t see this.</p>
 	<button>Leave preview</button>
 </form>
 
